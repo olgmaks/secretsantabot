@@ -9,6 +9,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.FirestoreException;
 import io.grpc.Status;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import ua.bot.secretsaintnicholas.models.DrawResult;
 import ua.bot.secretsaintnicholas.models.JoinResult;
@@ -34,11 +35,8 @@ public class SecretSantaEventRepository {
     private final CollectionReference events;
 
     @Autowired
-    public SecretSantaEventRepository(Firestore firestore) {
-        this(firestore, COLLECTION);
-    }
-
-    public SecretSantaEventRepository(Firestore firestore, String collection) {
+    public SecretSantaEventRepository(Firestore firestore,
+                  @Value("${app.firestore.events-collection:" + COLLECTION + "}") String collection) {
         this.firestore = firestore;
         this.events = firestore.collection(collection);
     }

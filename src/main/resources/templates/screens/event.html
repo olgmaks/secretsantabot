@@ -1,0 +1,51 @@
+<section class="screen" xmlns:th="http://www.thymeleaf.org"
+         th:with="Texts=${T(ua.bot.secretsaintnicholas.bot.telegram.Texts)}"
+         data-back="/app/ui/home"
+         th:data-haptic="${banner != null ? banner.haptic : null}"
+         th:data-main-text="${mainText}"
+         th:data-main-action="${mainAction}"
+         th:data-main-confirm="${mainConfirm}">
+
+    <div class="banner" th:if="${banner}" th:classappend="'banner-' + ${banner.kind}" th:text="${banner.text}">Banner</div>
+
+    <div class="hero hero-small">
+        <div class="hero-emoji" th:text="${event.open ? '🎄' : '🎁'}">🎄</div>
+        <h1 th:text="${event.title}">Офіс 2026</h1>
+        <p>
+            <span class="chip" th:classappend="${event.open} ? 'chip-open' : 'chip-closed'"
+                  th:text="${event.open ? '🟢 Реєстрація відкрита' : '🔒 Жеребкування проведено'}">Реєстрація</span>
+        </p>
+    </div>
+
+    <!-- Invite (while registration is open) -->
+    <th:block th:if="${event.open}">
+        <div class="section-header">Запрошення</div>
+        <div class="section">
+            <div class="invite">
+                <div class="invite-link" th:text="${inviteLink}">https://t.me/bot?startapp=CODE</div>
+                <div class="invite-actions">
+                    <button type="button" class="btn btn-primary" th:attr="data-share=${shareUrl}">📤 Поділитися</button>
+                    <button type="button" class="btn btn-secondary" th:attr="data-copy=${inviteLink}">📋 Копіювати</button>
+                </div>
+            </div>
+        </div>
+    </th:block>
+
+    <!-- Participants -->
+    <div class="section-header" th:text="|Учасники · ${event.participantCount()}|">Учасники · 3</div>
+    <div class="section">
+        <div class="row" th:each="p : ${event.participants}">
+            <span class="avatar" th:classappend="'av-' + ${T(java.lang.Math).floorMod(p.id, 7)}"
+                  th:text="${Texts.initial(p)}">О</span>
+            <span class="row-main">
+                <span class="row-title" th:text="${Texts.plainName(p)}">Олена</span>
+            </span>
+            <span class="row-badge" th:if="${event.isAdmin(p.id)}">👑 організатор</span>
+        </div>
+    </div>
+
+    <p class="footnote" th:if="${event.open and canDraw}">Коли всі зберуться — проведіть жеребкування 🎲</p>
+    <p class="footnote" th:if="${event.open and isAdmin and !canDraw}">Запросіть хоча б ще одного учасника, щоб провести жеребкування.</p>
+    <p class="footnote" th:if="${event.open and !isAdmin}">⏳ Чекаємо, поки організатор проведе жеребкування. Ми напишемо вам у чат.</p>
+    <p class="footnote" th:unless="${event.open}">Натисніть «Кому я дарую?», щоб переглянути свого підопічного.</p>
+</section>

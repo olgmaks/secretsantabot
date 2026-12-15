@@ -1,0 +1,33 @@
+<section class="screen" xmlns:th="http://www.thymeleaf.org"
+         th:with="Texts=${T(ua.bot.secretsaintnicholas.bot.telegram.Texts)}"
+         data-back="/app/ui/home"
+         data-main-text="Приєднатися 🎁"
+         th:data-main-action="|post:/app/ui/events/${event.id}/join|"
+         data-main-write-access="true">
+
+    <div class="hero">
+        <div class="hero-emoji">💌</div>
+        <p class="hint">Вас запрошено на Таємного Миколая</p>
+        <h1 th:text="${event.title}">Офіс 2026</h1>
+    </div>
+
+    <div class="section">
+        <div class="row">
+            <span class="avatar" th:classappend="'av-' + ${T(java.lang.Math).floorMod(event.admin.id, 7)}"
+                  th:text="${Texts.initial(event.admin)}">О</span>
+            <span class="row-main">
+                <span class="row-title" th:text="${Texts.plainName(event.admin)}">Олена</span>
+                <span class="row-sub">організатор</span>
+            </span>
+            <span class="row-badge">👑</span>
+        </div>
+        <div class="row">
+            <span class="row-icon">👥</span>
+            <span class="row-main">
+                <span class="row-title" th:text="|Вже ${Texts.participants(event.participantCount())}|">Вже 3 учасники</span>
+            </span>
+        </div>
+    </div>
+
+    <p class="footnote">Після жеребкування бот таємно напише вам, кому ви даруєте подарунок 🤫</p>
+</section>

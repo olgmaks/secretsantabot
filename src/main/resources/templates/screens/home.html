@@ -1,0 +1,39 @@
+<section class="screen" xmlns:th="http://www.thymeleaf.org"
+         data-main-text="🎁 Створити подію" data-main-action="get:/app/ui/new">
+
+    <div class="hero">
+        <div class="hero-emoji">🎅</div>
+        <h1>Таємний Миколай</h1>
+        <p class="hint" th:text="|Привіт, ${me.firstName != null and !#strings.isEmpty(me.firstName) ? me.firstName : 'друже'}! Обмін подарунками без метушні 🎁|">Привіт!</p>
+    </div>
+
+    <th:block th:if="${#lists.isEmpty(events)}">
+        <div class="section">
+            <div class="steps">
+                <div class="step"><span class="step-num">1</span><span>Створіть подію</span></div>
+                <div class="step"><span class="step-num">2</span><span>Надішліть друзям посилання-запрошення</span></div>
+                <div class="step"><span class="step-num">3</span><span>Проведіть жеребкування — кожен <b>таємно</b> дізнається, кому дарує подарунок</span></div>
+            </div>
+        </div>
+        <p class="footnote">Отримали запрошення від друзів? Просто відкрийте їхнє посилання.</p>
+    </th:block>
+
+    <th:block th:unless="${#lists.isEmpty(events)}">
+        <div class="section-header">Мої події</div>
+        <div class="section">
+            <a class="row row-link" th:each="e : ${events}"
+               th:attr="data-get=@{/app/ui/events/{id}(id=${e.id})}" href="#">
+                <span class="row-icon" th:text="${e.open ? '🎄' : '🎁'}">🎄</span>
+                <span class="row-main">
+                    <span class="row-title" th:text="${e.title}">Офіс 2026</span>
+                    <span class="row-sub">
+                        <span th:text="${T(ua.bot.secretsaintnicholas.bot.telegram.Texts).participants(e.participantCount())}">3 учасники</span>
+                        <span th:if="${e.isAdmin(me.id)}"> · 👑 організатор</span>
+                    </span>
+                </span>
+                <span class="chip" th:classappend="${e.open} ? 'chip-open' : 'chip-closed'"
+                      th:text="${e.open ? 'Реєстрація' : 'Проведено'}">Реєстрація</span>
+            </a>
+        </div>
+    </th:block>
+</section>

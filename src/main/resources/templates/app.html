@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="uk" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>Таємний Миколай</title>
+    <!-- Official Telegram Mini App bridge: user data, theme colours, main/back buttons -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" th:href="@{/css/app.css(v=7)}" href="/css/app.css">
+</head>
+<body>
+<main id="view" aria-live="polite">
+    <div class="loading" role="status">
+        <div class="loading-emoji">🎅</div>
+        <div class="hint">Завантаження…</div>
+    </div>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<!-- Shown when the page is opened outside Telegram or the session is not valid -->
+<template id="tpl-unauthorized">
+    <section class="screen">
+        <div class="hero">
+            <div class="hero-emoji">🎅</div>
+            <h1>Таємний Миколай</h1>
+            <p class="hint">Цей застосунок працює всередині Telegram.</p>
+        </div>
+        <div class="center">
+            <a class="btn btn-primary" th:href="${botUrl}" href="#">Відкрити в Telegram</a>
+        </div>
+    </section>
+</template>
+
+<template id="tpl-offline">
+    <section class="screen" data-main-text="Спробувати ще раз" data-main-action="reload">
+        <div class="hero">
+            <div class="hero-emoji">📡</div>
+            <h1>Немає з'єднання</h1>
+            <p class="hint">Перевірте інтернет і спробуйте ще раз.</p>
+        </div>
+    </section>
+</template>
+
+<script th:src="@{/js/app.js(v=7)}" src="/js/app.js"></script>
+</body>
+</html>

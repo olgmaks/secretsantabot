@@ -1,0 +1,19 @@
+<section class="screen" xmlns:th="http://www.thymeleaf.org"
+         th:with="Texts=${T(ua.bot.secretsaintnicholas.bot.telegram.Texts)}"
+         th:data-back="|/app/ui/events/${event.id}|">
+
+    <div class="hero hero-small">
+        <div class="hero-emoji">🎅</div>
+        <p class="hint" th:text="${event.title}">Офіс 2026</p>
+        <h1>Ви — Таємний Миколай для…</h1>
+    </div>
+
+    <button type="button" class="reveal" aria-label="Показати ім'я">
+        <span class="reveal-avatar avatar" th:classappend="'av-' + ${T(java.lang.Math).floorMod(receiver.id, 7)}"
+              th:text="${Texts.initial(receiver)}">М</span>
+        <span class="reveal-name" th:text="${Texts.plainName(receiver)}">Марія</span>
+        <span class="reveal-hint">👆 Торкніться, щоб побачити</span>
+    </button>
+
+    <p class="footnote">Тссс… це секрет 🤫 Нікому не кажіть, кого ви витягли.</p>
+</section>
