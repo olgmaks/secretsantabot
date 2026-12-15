@@ -71,7 +71,7 @@ public class TelegramConfig {
             } else {
                 client.execute(DeleteWebhook.builder().build());
                 polling.registerBot(botToken, bot);
-                log.info("Long polling mode (no app.public-url set, Mini App disabled)");
+                log.info("Long polling mode (PUBLIC_URL not set, Mini App disabled)");
             }
         };
     }
