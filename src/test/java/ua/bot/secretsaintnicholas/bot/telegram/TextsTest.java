@@ -75,13 +75,16 @@ class TextsTest {
 
     @Test
     void links() {
-        final AppLinks links = new AppLinks("https://santa.example.com/", "SantaBot");
+        final AppLinks links = new AppLinks("https://santa.example.com/", "SantaBot", true);
         assertTrue(links.miniAppEnabled());
         assertEquals("https://santa.example.com/app", links.app());
         assertEquals("https://santa.example.com/app?event=ABC", links.appEvent("ABC"));
-        assertEquals("https://t.me/SantaBot?startapp=ABC", links.invite("ABC"));
-        assertFalse(new AppLinks("", "SantaBot").miniAppEnabled());
-        assertFalse(new AppLinks("http://localhost:8080", "SantaBot").miniAppEnabled(), "Telegram needs HTTPS");
+        assertEquals("https://t.me/SantaBot?startapp=ABC", links.invite("ABC"), "opens the app directly");
+        assertEquals("https://t.me/SantaBot?start=ABC",
+                new AppLinks("https://santa.example.com", "SantaBot", false).invite("ABC"),
+                "without a Main Mini App the link goes through the chat");
+        assertFalse(new AppLinks("", "SantaBot", true).miniAppEnabled());
+        assertFalse(new AppLinks("http://localhost:8080", "SantaBot", true).miniAppEnabled(), "Telegram needs HTTPS");
 
         assertEquals("https://t.me/share/url?url=https%3A%2F%2Ft.me%2Fbot%3Fstartapp%3DX"
                         + "&text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%26+%D0%B4%D0%BE+%D0%B7%D1%83%D1%81%D1%82%D1%80%D1%96%D1%87%D1%96",

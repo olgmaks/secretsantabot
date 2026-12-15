@@ -1,10 +1,12 @@
 package ua.bot.secretsaintnicholas.bot.telegram;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.function.BooleanSupplier;
 
 /**
  * All links the bot and the Mini App hand out.
@@ -14,11 +16,22 @@ public class AppLinks {
 
     private final String publicUrl;
     private final String botUsername;
+    private final BooleanSupplier hasMainApp;
 
+    @Autowired
     public AppLinks(@Value("${app.public-url:}") String publicUrl,
-                    @Value("${telegram.bot.api.username}") String botUsername) {
+                    @Value("${telegram.bot.api.username}") String botUsername,
+                    MainAppStatus hasMainApp) {
         this.publicUrl = publicUrl == null ? "" : publicUrl.replaceAll("/+$", "");
         this.botUsername = botUsername;
+        this.hasMainApp = hasMainApp;
+    }
+
+    /** For tests. */
+    public AppLinks(String publicUrl, String botUsername, boolean hasMainApp) {
+        this.publicUrl = publicUrl == null ? "" : publicUrl.replaceAll("/+$", "");
+        this.botUsername = botUsername;
+        this.hasMainApp = () -> hasMainApp;
     }
 
     /** Mini Apps need a public HTTPS URL; without it the bot works but shows no app buttons. */
@@ -45,11 +58,13 @@ public class AppLinks {
     }
 
     /**
-     * Invite link that opens the Mini App directly on the event's join screen. Requires the
-     * bot's Main Mini App to be configured in BotFather (Bot Settings → Configure Mini App).
+     * Invite link. With a Main Mini App configured in BotFather it opens the app directly on the
+     * event's join screen ({@code ?startapp=}); without one Telegram would drop that parameter, so
+     * the link goes through the chat instead ({@code ?start=}) and the bot answers with a button
+     * that opens the event. Both kinds keep working if the setting changes later.
      */
     public String invite(String eventId) {
-        return "https://t.me/" + botUsername + "?startapp=" + eventId;
+        return "https://t.me/" + botUsername + (hasMainApp.getAsBoolean() ? "?startapp=" : "?start=") + eventId;
     }
 
     public String bot() {

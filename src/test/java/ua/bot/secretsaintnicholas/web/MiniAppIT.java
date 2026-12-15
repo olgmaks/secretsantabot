@@ -14,7 +14,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.telegram.telegrambots.meta.api.interfaces.Validable;
+import org.telegram.telegrambots.meta.api.methods.GetMe;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.chat.Chat;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
@@ -80,6 +82,11 @@ class MiniAppIT {
         TelegramClient fakeTelegramClient() {
             return (TelegramClient) Proxy.newProxyInstance(TelegramClient.class.getClassLoader(),
                     new Class<?>[]{TelegramClient.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("execute") && args[0] instanceof GetMe) {
+                            final User me = User.builder().id(1L).firstName("Santa").isBot(true).build();
+                            me.setHasMainWebApp(true);
+                            return me;
+                        }
                         if (!method.getName().equals("execute") || !(args[0] instanceof SendMessage m)) {
                             throw new UnsupportedOperationException(method.getName() + " " + Arrays.toString(args));
                         }
@@ -269,9 +276,21 @@ class MiniAppIT {
         assertTrue(welcome.getText().contains("Таємний Миколай"));
         assertEquals("https://santa.test/app", webAppUrl(welcome));
 
+        // Unknown code: plain welcome
         sent.clear();
         assertEquals(200, webhook(secret, update(MARIA, "private", "/start ABCDEF1234")).statusCode());
-        assertEquals("https://santa.test/app?event=ABCDEF1234", webAppUrl(onlyMessageTo(MARIA)));
+        assertEquals("https://santa.test/app", webAppUrl(onlyMessageTo(MARIA)));
+
+        // Invite through the chat (t.me/<bot>?start=<code>): the invitation, with a button to join in the app
+        final String html = post(OLENA, "Олена", "/app/ui/events", "title=" + enc("Родина"));
+        final String code = match(html, "startapp=([A-Za-z0-9]+)");
+        sent.clear();
+        assertEquals(200, webhook(secret, update(MARIA, "private", "/start " + code)).statusCode());
+        final SendMessage invitation = onlyMessageTo(MARIA);
+        assertTrue(invitation.getText().contains("Вас запрошено на Таємного Миколая «Родина»"));
+        assertTrue(invitation.getText().contains("Організатор: Олена"));
+        assertEquals("https://santa.test/app?event=" + code, webAppUrl(invitation));
+        assertEquals("🎁 Приєднатися", ((InlineKeyboardMarkup) invitation.getReplyMarkup()).getKeyboard().getFirst().getFirst().getText());
 
         sent.clear();
         assertEquals(200, webhook(secret, update(-700, "group", "/start")).statusCode());

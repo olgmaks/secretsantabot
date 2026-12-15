@@ -31,6 +31,17 @@ public final class Texts {
                 А керувати подіями — у застосунку 👇""";
     }
 
+    public static String invitation(SecretSantaEventModel event) {
+        if (!event.isOpen()) {
+            return "🔒 <b>Реєстрацію на «" + esc(event.getTitle()) + "» закрито</b>\n\n"
+                    + "Жеребкування вже відбулося.";
+        }
+        return "💌 <b>Вас запрошено на Таємного Миколая «" + esc(event.getTitle()) + "»!</b>\n\n"
+                + "👑 Організатор: " + name(event.getAdmin()) + "\n"
+                + "👥 Вже " + participants(event.participantCount()) + "\n\n"
+                + "Натисніть кнопку нижче, щоб приєднатися 👇";
+    }
+
     public static String welcomeNoApp() {
         return "🎅 <b>Таємний Миколай</b>\n\nЗастосунок ще не налаштовано — спробуйте трохи пізніше.";
     }

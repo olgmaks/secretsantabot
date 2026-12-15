@@ -6,7 +6,11 @@ import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
+import ua.bot.secretsaintnicholas.models.SecretSantaEventModel;
+import ua.bot.secretsaintnicholas.service.EventsService;
 import ua.bot.secretsaintnicholas.service.UserService;
+
+import java.util.Optional;
 
 /**
  * Handles chat messages. All controls live in the Mini App, so the chat only answers
@@ -19,13 +23,15 @@ public class SecretSantaBot implements LongPollingSingleThreadUpdateConsumer {
 
     private final BotSender sender;
     private final UserService userService;
+    private final EventsService eventsService;
     private final AppLinks links;
     private final long creatorId;
 
-    public SecretSantaBot(BotSender sender, UserService userService, AppLinks links,
+    public SecretSantaBot(BotSender sender, UserService userService, EventsService eventsService, AppLinks links,
                           @Value("${telegram.bot.creator-id:0}") long creatorId) {
         this.sender = sender;
         this.userService = userService;
+        this.eventsService = eventsService;
         this.links = links;
         this.creatorId = creatorId;
     }
@@ -65,8 +71,13 @@ public class SecretSantaBot implements LongPollingSingleThreadUpdateConsumer {
         if (!links.miniAppEnabled()) {
             return Screen.of(Texts.welcomeNoApp());
         }
-        final String url = eventId != null && eventId.matches("[A-Za-z0-9_-]{1,64}")
-                ? links.appEvent(eventId) : links.app();
-        return Screen.of(Texts.welcome(), Keyboards.openApp("🎅 Відкрити Таємного Миколая", url));
+        // Invite link through the chat (t.me/<bot>?start=<code>): show the invitation itself
+        final Optional<SecretSantaEventModel> event = eventId == null ? Optional.empty() : eventsService.getEvent(eventId);
+        if (event.isPresent()) {
+            return Screen.of(Texts.invitation(event.get()),
+                    Keyboards.openApp(event.get().isOpen() ? "🎁 Приєднатися" : "🎄 Відкрити подію",
+                            links.appEvent(event.get().getId())));
+        }
+        return Screen.of(Texts.welcome(), Keyboards.openApp("🎅 Відкрити Таємного Миколая", links.app()));
     }
 }
