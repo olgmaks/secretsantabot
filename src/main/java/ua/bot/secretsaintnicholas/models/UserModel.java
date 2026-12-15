@@ -1,19 +1,23 @@
 package ua.bot.secretsaintnicholas.models;
 
+import com.google.cloud.firestore.annotation.Exclude;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import org.springframework.data.annotation.Id;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class UserModel {
 
-    @Id
     private Long id;
     private String firstName;
     private String lastName;
     private String username;
 
+    @Exclude
     public String getStringName() {
         return new StringBuilder()
                 .append(firstName != null ? firstName + " " : "")

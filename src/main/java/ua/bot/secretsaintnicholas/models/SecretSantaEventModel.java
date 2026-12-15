@@ -1,8 +1,7 @@
 package ua.bot.secretsaintnicholas.models;
 
+import com.google.cloud.firestore.annotation.DocumentId;
 import lombok.Data;
-import org.springframework.data.annotation.Id;
-import org.telegram.telegrambots.meta.api.objects.User;
 
 import java.util.List;
 
@@ -12,7 +11,7 @@ public class SecretSantaEventModel {
     public static final String STATUS_OPEN = "OPEN";
     public static final String STATUS_CLOSED = "CLOSED";
 
-    @Id
+    @DocumentId
     private String id;
 
     private String evenName;

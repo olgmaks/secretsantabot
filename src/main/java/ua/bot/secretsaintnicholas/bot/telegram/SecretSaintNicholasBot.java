@@ -4,10 +4,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.telegram.abilitybots.api.bot.AbilityBot;
-import org.telegram.abilitybots.api.bot.BaseAbilityBot;
-import org.telegram.abilitybots.api.objects.*;
+import org.telegram.telegrambots.abilitybots.api.bot.AbilityBot;
+import org.telegram.telegrambots.abilitybots.api.bot.BaseAbilityBot;
+import org.telegram.telegrambots.abilitybots.api.objects.*;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.generics.TelegramClient;
 import ua.bot.secretsaintnicholas.models.SecretSantaEventModel;
 import ua.bot.secretsaintnicholas.models.UserModel;
 import ua.bot.secretsaintnicholas.service.EventsService;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import static java.lang.String.format;
-import static org.telegram.abilitybots.api.util.AbilityUtils.getChatId;
+import static org.telegram.telegrambots.abilitybots.api.util.AbilityUtils.getChatId;
 
 @Component
 @Slf4j
@@ -27,7 +28,7 @@ public class SecretSaintNicholasBot extends AbilityBot {
     public static final String CREATE_ACTION = "CREATE_ACTION";
     public static final String JOIN_ACTION = "JOIN_ACTION";
     public static final String PROCESS_ACTION = "PROCESS_ACTION";
-    public static final String INVALID_EVENT_NAME = "Назва події повинна бути більше 3х символів і не повинна містити пробілів";
+    public static final String INVALID_EVENT_NAME = "Назва події повинна бути більше 3х символів і не повинна містити пробілів та символу /";
     public static final String EVENT_CREATED = "Подію створено, долучайте друзів ...";
     public static final String EVENT_ALREADY_EXISTS = "подія з такою назвою вже створена, спробуйте іншу ...";
     public static final String NO_SUCH_EVENT = "Події з такою назвою не існує, спробуйте уточнити в організатора";
@@ -44,10 +45,10 @@ public class SecretSaintNicholasBot extends AbilityBot {
     private final EventsService eventsService;
 
     protected SecretSaintNicholasBot(
-            @Value("${telegram.bot.api.token}") String botToken,
+            TelegramClient telegramClient,
             @Value("${telegram.bot.api.username}") String botUsername,
             UserService userService, EventsService eventsService) {
-        super(botToken, botUsername);
+        super(telegramClient, botUsername);
         this.userService = userService;
         this.eventsService = eventsService;
     }
@@ -236,7 +237,8 @@ public class SecretSaintNicholasBot extends AbilityBot {
 
     private boolean isValidEventName(String text) {
         final String trimmed = StringUtils.defaultIfBlank(text, StringUtils.EMPTY);
-        return trimmed.length() >= 4 && !trimmed.contains(" ");
+        // "/" is not allowed in Firestore document ids (event name is the doc id)
+        return trimmed.length() >= 4 && !trimmed.contains(" ") && !trimmed.contains("/") && !trimmed.startsWith("__");
     }
 
     private boolean isCreateAction() {

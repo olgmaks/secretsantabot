@@ -30,7 +30,7 @@ public class EventsService {
         model.setAdmin(userModel);
         model.setEvenName(eventName);
         model.setStatus(SecretSantaEventModel.STATUS_OPEN);
-        model.setParticipants(Collections.emptyList());
+        model.setParticipants(new ArrayList<>());
         secretSantaEventRepository.save(model);
     }
 

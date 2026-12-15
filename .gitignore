@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets ###
+*firebase-adminsdk*.json
+*service-account*.json
+.env
+.claude/settings.local.json
+.claude
+.DS_Store
