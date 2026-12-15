@@ -50,16 +50,26 @@ class TextsTest {
         final UserModel guest = UserModel.builder().id(2L).firstName("<i>Hacker</i>").build();
         final SecretSantaEventModel event = event("Офіс <2026>", admin, List.of(admin, guest));
 
-        assertTrue(Texts.eventCreated(event, "https://t.me/bot?startapp=X").contains("«Офіс &lt;2026&gt;»"));
-        assertTrue(Texts.newParticipant(event, guest).contains("&lt;i&gt;Hacker&lt;/i&gt;"));
-        assertTrue(Texts.newParticipant(event, guest).contains("2 учасники"));
+        assertTrue(Texts.eventCreated(event, null, "https://t.me/bot?start=X").contains("«Офіс &lt;2026&gt;»"));
+        assertTrue(Texts.newParticipant(event, null, guest).contains("&lt;i&gt;Hacker&lt;/i&gt;"));
+        assertTrue(Texts.newParticipant(event, null, guest).contains("2 учасники"));
+    }
+
+    @Test
+    void eventNameLinksIntoTheAppWhenPossible() {
+        final UserModel admin = UserModel.builder().id(1L).firstName("Олена").build();
+        final SecretSantaEventModel event = event("Офіс <2026>", admin, List.of(admin));
+        assertEquals("<a href=\"https://t.me/bot?startapp=X&amp;a=1\">«Офіс &lt;2026&gt;»</a>",
+                Texts.eventRef(event, "https://t.me/bot?startapp=X&a=1"));
+        assertEquals("«Офіс &lt;2026&gt;»", Texts.eventRef(event, null));
+        assertTrue(Texts.youJoined(event, "https://t.me/bot?startapp=X").contains("<b><a href=\"https://t.me/bot?startapp=X\">«Офіс"));
     }
 
     @Test
     void receiverIsHiddenUnderSpoiler() {
         final UserModel a = UserModel.builder().id(1L).firstName("Олена").build();
         final UserModel b = UserModel.builder().id(2L).firstName("Марія").build();
-        final String text = Texts.yourReceiver(event("Офіс", a, List.of(a, b)), a, b);
+        final String text = Texts.yourReceiver(event("Офіс", a, List.of(a, b)), null, a, b);
         assertTrue(text.contains("<tg-spoiler>🎁 <b>Марія</b></tg-spoiler>"));
         assertTrue(text.startsWith("🎅 <b>Олена,"));
     }
@@ -69,8 +79,8 @@ class TextsTest {
         final UserModel a = UserModel.builder().id(1L).firstName("Олена").build();
         final UserModel b = UserModel.builder().id(2L).firstName("Іван").username("ivan").build();
         final SecretSantaEventModel event = event("Офіс", a, List.of(a, b));
-        assertFalse(Texts.drawSummary(event, 2, List.of()).contains("⚠️"));
-        assertTrue(Texts.drawSummary(event, 1, List.of(b)).contains("Не вдалося написати: Іван (@ivan)"));
+        assertFalse(Texts.drawSummary(event, null, 2, List.of()).contains("⚠️"));
+        assertTrue(Texts.drawSummary(event, null, 1, List.of(b)).contains("Не вдалося написати: Іван (@ivan)"));
     }
 
     @Test
@@ -83,6 +93,9 @@ class TextsTest {
         assertEquals("https://t.me/SantaBot?start=ABC",
                 new AppLinks("https://santa.example.com", "SantaBot", false).invite("ABC"),
                 "without a Main Mini App the link goes through the chat");
+        assertEquals("https://t.me/SantaBot?startapp=ABC", links.eventLink("ABC"));
+        assertNull(new AppLinks("https://santa.example.com", "SantaBot", false).eventLink("ABC"),
+                "no Main Mini App: no text link can open the app");
         assertFalse(new AppLinks("", "SantaBot", true).miniAppEnabled());
         assertFalse(new AppLinks("http://localhost:8080", "SantaBot", true).miniAppEnabled(), "Telegram needs HTTPS");
 

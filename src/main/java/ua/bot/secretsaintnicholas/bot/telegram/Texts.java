@@ -52,33 +52,37 @@ public final class Texts {
 
     // ---------- chat: event log ----------
 
-    public static String eventCreated(SecretSantaEventModel event, String inviteLink) {
-        return "🎉 <b>Подію «" + esc(event.getTitle()) + "» створено!</b>\n\n"
-                + "Надішліть друзям посилання-запрошення:\n" + inviteLink;
+    // Log messages have no buttons: the event name links into the Mini App when such a link
+    // exists (eventLink != null), otherwise it is plain text and the chat's menu button opens the app.
+
+    public static String eventCreated(SecretSantaEventModel event, String eventLink, String inviteLink) {
+        return "🎉 <b>Подію " + eventRef(event, eventLink) + " створено!</b>\n\n"
+                + "Надішліть друзям посилання-запрошення:\n" + esc(inviteLink);
     }
 
-    public static String youJoined(SecretSantaEventModel event) {
-        return "✅ Ви приєдналися до <b>«" + esc(event.getTitle()) + "»</b>\n"
+    public static String youJoined(SecretSantaEventModel event, String eventLink) {
+        return "✅ Ви приєдналися до <b>" + eventRef(event, eventLink) + "</b>\n"
                 + "👥 " + participants(event.participantCount()) + " · чекаємо на жеребкування";
     }
 
-    public static String newParticipant(SecretSantaEventModel event, UserModel participant) {
-        return "➕ Новий учасник у <b>«" + esc(event.getTitle()) + "»</b>: " + name(participant) + "\n"
+    public static String newParticipant(SecretSantaEventModel event, String eventLink, UserModel participant) {
+        return "➕ Новий учасник у <b>" + eventRef(event, eventLink) + "</b>: " + name(participant) + "\n"
                 + "👥 " + participants(event.participantCount());
     }
 
     /** The secret message each participant gets. The receiver's name is hidden under a spoiler. */
-    public static String yourReceiver(SecretSantaEventModel event, UserModel giver, UserModel receiver) {
+    public static String yourReceiver(SecretSantaEventModel event, String eventLink, UserModel giver, UserModel receiver) {
         return "🎅 <b>" + esc(giver.getFirstName() != null ? giver.getFirstName() : "Привіт")
-                + ", жеребкування «" + esc(event.getTitle()) + "» відбулося!</b>\n\n"
+                + ", жеребкування " + eventRef(event, eventLink) + " відбулося!</b>\n\n"
                 + "Ви — Таємний Миколай для:\n"
                 + "<tg-spoiler>🎁 <b>" + name(receiver) + "</b></tg-spoiler>\n\n"
                 + "<i>Торкніться, щоб побачити. Тссс… це секрет 🤫</i>";
     }
 
-    public static String drawSummary(SecretSantaEventModel event, int delivered, List<UserModel> notDelivered) {
+    public static String drawSummary(SecretSantaEventModel event, String eventLink, int delivered,
+                                     List<UserModel> notDelivered) {
         final StringBuilder sb = new StringBuilder()
-                .append("🎲 <b>Жеребкування «").append(esc(event.getTitle())).append("» проведено</b>\n")
+                .append("🎲 <b>Жеребкування ").append(eventRef(event, eventLink)).append(" проведено</b>\n")
                 .append("📬 Надіслано ").append(delivered).append(" з ").append(event.participantCount());
         if (!notDelivered.isEmpty()) {
             sb.append("\n\n⚠️ Не вдалося написати: ")
@@ -86,6 +90,12 @@ public final class Texts {
                     .append("\nВони побачать результат у застосунку.");
         }
         return sb.toString();
+    }
+
+    /** «Title», as a link into the app when one is given. */
+    static String eventRef(SecretSantaEventModel event, String eventLink) {
+        final String title = "«" + esc(event.getTitle()) + "»";
+        return eventLink == null ? title : "<a href=\"" + esc(eventLink) + "\">" + title + "</a>";
     }
 
     public static String shareText(SecretSantaEventModel event) {

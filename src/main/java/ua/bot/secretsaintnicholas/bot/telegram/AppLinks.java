@@ -67,6 +67,15 @@ public class AppLinks {
         return "https://t.me/" + botUsername + (hasMainApp.getAsBoolean() ? "?startapp=" : "?start=") + eventId;
     }
 
+    /**
+     * A link that opens the event in the Mini App from message text, or null if there is none.
+     * Only Main Mini App links ({@code ?startapp=}) open an app from plain text; web_app buttons
+     * are the only other way, and log messages deliberately have no buttons.
+     */
+    public String eventLink(String eventId) {
+        return miniAppEnabled() && hasMainApp.getAsBoolean() ? "https://t.me/" + botUsername + "?startapp=" + eventId : null;
+    }
+
     public String bot() {
         return "https://t.me/" + botUsername;
     }

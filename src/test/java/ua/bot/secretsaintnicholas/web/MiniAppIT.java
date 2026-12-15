@@ -56,7 +56,7 @@ class MiniAppIT {
     static final String TOKEN = "123456:TEST-token_for-it";
     private static final String USERS = FirestoreTestSupport.collection("users");
     private static final String EVENTS = FirestoreTestSupport.collection("events");
-    private static final Set<String> ALLOWED_TAGS = Set.of("b", "i", "code", "tg-spoiler", "blockquote");
+    private static final Set<String> ALLOWED_TAGS = Set.of("b", "i", "a", "code", "tg-spoiler", "blockquote");
 
     static final List<SendMessage> sent = new CopyOnWriteArrayList<>();
     static final List<SendMessage> undelivered = new CopyOnWriteArrayList<>();
@@ -178,10 +178,12 @@ class MiniAppIT {
         assertTrue(html.contains("data-share=\"https://t.me/share/url?url="));
 
         // ...and the chat log got it, with a button back into the app
+        // ...and the chat log got it: compact, no buttons, the event name links into the app
+        final String eventLink = "<a href=\"https://t.me/SecretSaintNicholasBot?startapp=" + code + "\">«Офіс &lt;2026&gt; 🎄»</a>";
         SendMessage log = onlyMessageTo(OLENA);
-        assertTrue(log.getText().contains("Подію «Офіс &lt;2026&gt; 🎄» створено"));
-        assertTrue(log.getText().contains("https://t.me/SecretSaintNicholasBot?startapp=" + code));
-        assertEquals("https://santa.test/app?event=" + code, webAppUrl(log));
+        assertTrue(log.getText().contains("Подію " + eventLink + " створено"), log.getText());
+        assertTrue(log.getText().contains("Надішліть друзям посилання-запрошення:\nhttps://t.me/SecretSaintNicholasBot?startapp=" + code));
+        assertNull(log.getReplyMarkup(), "log messages have no buttons");
 
         // Maria opens the invite: join screen
         sent.clear();
@@ -197,8 +199,9 @@ class MiniAppIT {
         assertEquals("success", attr(html, "data-haptic"));
         assertTrue(html.contains("Чекаємо, поки організатор"));
         assertNull(attr(html, "data-main-action"), "guests have no draw button");
-        assertTrue(onlyMessageTo(MARIA).getText().contains("Ви приєдналися до <b>«Офіс &lt;2026&gt; 🎄»</b>"));
-        assertTrue(onlyMessageTo(OLENA).getText().contains("Новий учасник у <b>«Офіс &lt;2026&gt; 🎄»</b>: Марія"));
+        assertTrue(onlyMessageTo(MARIA).getText().contains("Ви приєдналися до <b>" + eventLink + "</b>"));
+        assertTrue(onlyMessageTo(OLENA).getText().contains("Новий учасник у <b>" + eventLink + "</b>: Марія"));
+        assertTrue(sent.stream().allMatch(m -> m.getReplyMarkup() == null), "no buttons in the log");
 
         // Joining twice changes nothing
         sent.clear();
@@ -238,6 +241,8 @@ class MiniAppIT {
         assertEquals(3, new HashSet<>(secret.values()).size(), "everyone has a different receiver");
         assertTrue(sent.stream().anyMatch(m -> m.getChatId().equals(String.valueOf(OLENA))
                 && m.getText().contains("Надіслано 2 з 3")), "organiser gets a summary in chat");
+        assertTrue(sent.stream().allMatch(m -> m.getReplyMarkup() == null && m.getText().contains(eventLink)),
+                "draw messages: no buttons, linked event name");
 
         // Double draw does nothing
         sent.clear();
