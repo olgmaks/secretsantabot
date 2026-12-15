@@ -3,6 +3,7 @@ package ua.bot.secretsaintnicholas.repositories;
 import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.Firestore;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import ua.bot.secretsaintnicholas.models.UserModel;
 
@@ -17,8 +18,13 @@ public class UserRepository {
 
     private final CollectionReference users;
 
+    @Autowired
     public UserRepository(Firestore firestore) {
-        this.users = firestore.collection(COLLECTION);
+        this(firestore, COLLECTION);
+    }
+
+    public UserRepository(Firestore firestore, String collection) {
+        this.users = firestore.collection(collection);
     }
 
     public Optional<UserModel> findById(Long id) {

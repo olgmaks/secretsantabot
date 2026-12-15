@@ -16,23 +16,23 @@ public class UserService {
 
     private final UserRepository userRepository;
 
+    /**
+     * Returns the stored user, creating it on first contact and refreshing
+     * the name if it changed in Telegram since.
+     */
     public UserModel welcomeUser(User user) {
+        final UserModel current = UserModel.builder()
+                .id(user.getId())
+                .username(user.getUserName())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .build();
 
-        final Optional<UserModel> existingUser = userRepository.findById(user.getId());
-
-        if (!existingUser.isPresent()) {
-
-            log.info("creating new user ... ");
-
-            final UserModel build = UserModel.builder()
-                    .id(user.getId())
-                    .username(user.getUserName())
-                    .firstName(user.getFirstName())
-                    .lastName(user.getLastName()).build();
-
-            return userRepository.save(build);
+        final Optional<UserModel> existing = userRepository.findById(user.getId());
+        if (existing.isPresent() && existing.get().equals(current)) {
+            return existing.get();
         }
-
-        return existingUser.get();
+        log.info(existing.isPresent() ? "updating user {}" : "creating new user {}", user.getId());
+        return userRepository.save(current);
     }
 }

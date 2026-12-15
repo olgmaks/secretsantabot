@@ -39,3 +39,7 @@ build/
 .claude/settings.local.json
 .claude
 .DS_Store
+
+### Telegram abilities bot local state (MapDB, named after the bot username) ###
+SecretSaintNicholasBot
+SecretSaintNicholasBot.*

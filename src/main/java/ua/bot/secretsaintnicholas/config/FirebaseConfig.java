@@ -7,7 +7,6 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.cloud.FirestoreClient;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,7 +29,7 @@ public class FirebaseConfig {
 
         final FirebaseOptions.Builder options = FirebaseOptions.builder()
                 .setCredentials(resolveCredentials(credentials));
-        if (StringUtils.isNotBlank(projectId)) {
+        if (projectId != null && !projectId.isBlank()) {
             options.setProjectId(projectId);
         }
         return FirebaseApp.initializeApp(options.build());
@@ -44,11 +43,11 @@ public class FirebaseConfig {
     }
 
     private GoogleCredentials resolveCredentials(String credentials) throws IOException {
-        if (StringUtils.isNotBlank(System.getenv("FIRESTORE_EMULATOR_HOST"))) {
+        if (System.getenv("FIRESTORE_EMULATOR_HOST") != null && !System.getenv("FIRESTORE_EMULATOR_HOST").isBlank()) {
             log.info("FIRESTORE_EMULATOR_HOST is set, using Firestore emulator");
             return GoogleCredentials.create(new AccessToken("owner", null));
         }
-        if (StringUtils.isBlank(credentials)) {
+        if (credentials == null || credentials.isBlank()) {
             log.info("firebase.credentials not set, using Application Default Credentials");
             return GoogleCredentials.getApplicationDefault();
         }
