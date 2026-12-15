@@ -135,6 +135,11 @@ class MiniAppIT {
         assertTrue(shell.body().contains("telegram-web-app.js"));
         assertTrue(shell.body().contains("/js/app.js"));
         assertTrue(shell.body().contains("https://t.me/SecretSaintNicholasBot"), "fallback link outside Telegram");
+        for (String path : List.of("/", "/app/", "/app?event=X", "/?tgWebAppStartParam=X")) {
+            final HttpResponse<String> alt = raw("GET", path, null, null);
+            assertEquals(200, alt.statusCode(), path);
+            assertTrue(alt.body().contains("telegram-web-app.js"), path + " serves the app");
+        }
         assertEquals(200, raw("GET", "/js/app.js", null, null).statusCode());
         assertEquals(200, raw("GET", "/css/app.css", null, null).statusCode());
 

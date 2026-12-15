@@ -34,7 +34,11 @@ public class MiniAppController {
     private final ChatLog chatLog;
     private final AppLinks links;
 
-    @GetMapping("/app")
+    /**
+     * The Mini App shell. Also served at "/" and "/app/", so it works whichever of these URLs is
+     * configured in BotFather (Telegram passes its launch data in the URL fragment, which works on any path).
+     */
+    @GetMapping({"/app", "/app/", "/"})
     public String shell(Model model) {
         model.addAttribute("botUrl", links.bot());
         return "app";
