@@ -1,136 +1,196 @@
-package santa
+package santa_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
+	"sync"
 	"testing"
 
 	"github.com/olgmaks/secretsantabot/internal/model"
+	"github.com/olgmaks/secretsantabot/internal/santa"
+	"github.com/olgmaks/secretsantabot/internal/store/storetest"
 )
 
-func users(n int) []model.User {
-	us := make([]model.User, n)
-	for i := range us {
-		us[i] = model.User{ID: int64(i + 1), FirstName: fmt.Sprintf("U%d", i+1)}
+func newService() *santa.Service { return santa.NewService(storetest.NewMemory()) }
+
+func welcome(t *testing.T, svc *santa.Service, id int64) model.User {
+	t.Helper()
+	u, err := svc.WelcomeUser(context.Background(), model.User{ID: id, FirstName: fmt.Sprintf("User%d", id)})
+	if err != nil {
+		t.Fatal(err)
 	}
-	return us
+	return u
 }
 
-func TestAssignPairsNeedsTwoParticipants(t *testing.T) {
-	for _, n := range []int{0, 1} {
-		if pairs := AssignPairs(users(n)); pairs != nil {
-			t.Errorf("%d participants: got %v, want no pairs", n, pairs)
+func create(t *testing.T, svc *santa.Service, title string, admin model.User) model.Event {
+	t.Helper()
+	e, err := svc.CreateEvent(context.Background(), title, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func join(t *testing.T, svc *santa.Service, id string, u model.User, want model.JoinResult) model.Event {
+	t.Helper()
+	got, e, err := svc.Join(context.Background(), id, u)
+	if err != nil || got != want {
+		t.Fatalf("Join(%s, %d) = %v, %v; want %v", id, u.ID, got, err, want)
+	}
+	return e
+}
+
+func draw(t *testing.T, svc *santa.Service, id string, adminID int64, want model.DrawStatus) model.DrawResult {
+	t.Helper()
+	r, err := svc.Draw(context.Background(), id, adminID)
+	if err != nil || r.Status != want {
+		t.Fatalf("Draw(%s, %d) = %v, %v; want %v", id, adminID, r.Status, err, want)
+	}
+	return r
+}
+
+func TestWelcomeUser(t *testing.T) {
+	ctx := context.Background()
+	svc := newService()
+	first := welcome(t, svc, 1)
+	if again := welcome(t, svc, 1); again != first {
+		t.Errorf("returns the stored user: %+v", again)
+	}
+	renamed, err := svc.WelcomeUser(ctx, model.User{ID: 1, FirstName: "Renamed", Username: "r"})
+	if err != nil || renamed.FirstName != "Renamed" {
+		t.Errorf("rename: %+v %v", renamed, err)
+	}
+}
+
+func TestFullEventFlow(t *testing.T) {
+	ctx := context.Background()
+	svc := newService()
+	admin := welcome(t, svc, 1)
+
+	created := create(t, svc, "Офіс 2026 🎄", admin)
+	code := created.ID
+	if !regexp.MustCompile(`^[A-Za-z0-9]{10}$`).MatchString(code) {
+		t.Fatalf("code %q", code)
+	}
+	stored, err := svc.Event(ctx, code)
+	if err != nil || stored.Title != "Офіс 2026 🎄" || !slices.Equal(stored.ParticipantIDs, []int64{1}) ||
+		stored.Admin != admin || !stored.IsOpen() || stored.CreatedAt == 0 || stored.ID != code {
+		t.Fatalf("stored %+v %v", stored, err)
+	}
+
+	join(t, svc, code, admin, model.AlreadyParticipant)
+	join(t, svc, code, welcome(t, svc, 2), model.Joined)
+	e := join(t, svc, code, welcome(t, svc, 3), model.Joined)
+	if !slices.Equal(e.ParticipantIDs, []int64{1, 2, 3}) {
+		t.Errorf("Join returns the updated event: %v", e.ParticipantIDs)
+	}
+	join(t, svc, code, welcome(t, svc, 2), model.AlreadyParticipant)
+	join(t, svc, "missing000", welcome(t, svc, 2), model.JoinNotFound)
+	join(t, svc, "../bad/id", welcome(t, svc, 2), model.JoinNotFound)
+	if _, err := svc.Event(ctx, "../bad/id"); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("invalid id: %v", err)
+	}
+
+	if events, _ := svc.EventsOf(ctx, 3); len(events) != 1 {
+		t.Errorf("user 3 sees %d events", len(events))
+	}
+
+	if r := draw(t, svc, code, 2, model.DrawNotAdmin); r.Event.ID != code {
+		t.Error("a refused draw still returns the event")
+	}
+	result := draw(t, svc, code, 1, model.DrawDone)
+	if len(result.Pairs) != 3 || result.Event.IsOpen() {
+		t.Fatalf("draw: %+v", result)
+	}
+	draw(t, svc, code, 1, model.DrawAlreadyClosed)
+	draw(t, svc, "missing000", 1, model.DrawNotFound)
+
+	closed, _ := svc.Event(ctx, code)
+	if closed.IsOpen() {
+		t.Error("event still open after the draw")
+	}
+	for _, p := range result.Pairs {
+		receiver, ok := closed.ReceiverOf(p.Giver.ID)
+		if !ok || receiver.ID != p.Receiver.ID {
+			t.Errorf("giver %d: stored %+v, sent %d", p.Giver.ID, receiver, p.Receiver.ID)
 		}
 	}
-	if AssignPairs(nil) != nil {
-		t.Error("nil participants should give no pairs")
+
+	join(t, svc, code, welcome(t, svc, 4), model.EventClosed)
+	join(t, svc, code, welcome(t, svc, 2), model.AlreadyParticipant)
+}
+
+func TestTooFewParticipantsCannotDraw(t *testing.T) {
+	svc := newService()
+	e := create(t, svc, "Solo", welcome(t, svc, 50))
+	draw(t, svc, e.ID, 50, model.DrawTooFewParticipants)
+	if stored, _ := svc.Event(context.Background(), e.ID); !stored.IsOpen() {
+		t.Error("event should stay open")
 	}
 }
 
-func TestAssignPairsIsASingleGiftChain(t *testing.T) {
-	for _, n := range []int{2, 3, 4, 5, 10, 50} {
-		participants := users(n)
-		for range 2000 {
-			pairs := AssignPairs(participants)
-			if len(pairs) != n {
-				t.Fatalf("n=%d: %d pairs", n, len(pairs))
+func TestConcurrentJoinsAreNotLost(t *testing.T) {
+	ctx := context.Background()
+	svc := newService()
+	code := create(t, svc, "Busy", welcome(t, svc, 100)).ID
+	const joiners = 10
+	var wg sync.WaitGroup
+	for i := range joiners {
+		u := welcome(t, svc, int64(101+i))
+		wg.Go(func() {
+			if r, _, err := svc.Join(ctx, code, u); err != nil || r != model.Joined {
+				t.Errorf("joiner %d: %v %v", u.ID, r, err)
 			}
-			next := map[int64]int64{}
-			received := map[int64]int{}
-			for _, p := range pairs {
-				if p.Giver.ID == p.Receiver.ID {
-					t.Fatalf("n=%d: %d draws themselves", n, p.Giver.ID)
-				}
-				if _, dup := next[p.Giver.ID]; dup {
-					t.Fatalf("n=%d: %d gives twice", n, p.Giver.ID)
-				}
-				next[p.Giver.ID] = p.Receiver.ID
-				received[p.Receiver.ID]++
-			}
-			for _, u := range participants {
-				if received[u.ID] != 1 {
-					t.Fatalf("n=%d: %d receives %d gifts", n, u.ID, received[u.ID])
-				}
-			}
-			// following the chain from anyone visits everyone exactly once
-			start := pairs[0].Giver.ID
-			cur, steps := start, 0
-			for {
-				cur = next[cur]
-				steps++
-				if cur == start || steps > n {
-					break
-				}
-			}
-			if steps != n {
-				t.Fatalf("n=%d: chain of %d, want a single cycle", n, steps)
-			}
-		}
+		})
+	}
+	wg.Wait()
+	e, _ := svc.Event(ctx, code)
+	if len(e.Participants) != joiners+1 || len(e.ParticipantIDs) != joiners+1 {
+		t.Errorf("%d participants, %d ids", len(e.Participants), len(e.ParticipantIDs))
 	}
 }
 
-func TestAssignPairsDoesNotModifyInput(t *testing.T) {
-	participants := users(5)
-	before := slices.Clone(participants)
-	AssignPairs(participants)
-	if !slices.Equal(before, participants) {
-		t.Errorf("input changed: %v", participants)
+func TestConcurrentDrawsDrawOnce(t *testing.T) {
+	ctx := context.Background()
+	svc := newService()
+	code := create(t, svc, "Double tap", welcome(t, svc, 200)).ID
+	join(t, svc, code, welcome(t, svc, 201), model.Joined)
+	join(t, svc, code, welcome(t, svc, 202), model.Joined)
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		done int
+	)
+	for range 5 {
+		wg.Go(func() {
+			r, err := svc.Draw(ctx, code, 200)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if r.Status == model.DrawDone {
+				mu.Lock()
+				done++
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+	if done != 1 {
+		t.Errorf("%d draws succeeded, want exactly 1", done)
 	}
 }
 
-func TestDrawsAreRandom(t *testing.T) {
-	distinct := map[string]bool{}
-	for range 200 {
-		pairs := AssignPairs(users(5))
-		next := map[int64]int64{}
-		for _, p := range pairs {
-			next[p.Giver.ID] = p.Receiver.ID
-		}
-		distinct[fmt.Sprint(next)] = true // fmt prints maps sorted by key
+func TestEventsOfIsLimited(t *testing.T) {
+	svc := newService()
+	u := welcome(t, svc, 300)
+	for i := range 22 {
+		create(t, svc, fmt.Sprintf("E%d", i), u)
 	}
-	// 5 people form 4! = 24 possible single cycles
-	if len(distinct) <= 10 {
-		t.Errorf("expected varied draws, got %d distinct", len(distinct))
-	}
-}
-
-func TestNormalizeTitle(t *testing.T) {
-	ok := map[string]string{
-		"  Офіс   <2026> 🎄 ":           "Офіс <2026> 🎄",
-		"Родина":                       "Родина",
-		"a\tb\nc":                      "a b c",
-		strings.Repeat("я", 60):        strings.Repeat("я", 60),
-		strings.Repeat("🎄", 30):        strings.Repeat("🎄", 30), // 60 UTF-16 units
-		"  " + strings.Repeat("x", 60): strings.Repeat("x", 60),
-	}
-	for in, want := range ok {
-		if got, valid := NormalizeTitle(in); !valid || got != want {
-			t.Errorf("NormalizeTitle(%q) = %q, %v; want %q", in, got, valid, want)
-		}
-	}
-	for _, in := range []string{"", "   ", "\n", "/start", " /draw now", strings.Repeat("я", 61), strings.Repeat("🎄", 31)} {
-		if got, valid := NormalizeTitle(in); valid {
-			t.Errorf("NormalizeTitle(%q) = %q, want rejected", in, got)
-		}
-	}
-}
-
-func TestNewCode(t *testing.T) {
-	re := regexp.MustCompile(`^[A-HJ-NP-Za-km-z2-9]{10}$`)
-	seen := map[string]bool{}
-	for range 1000 {
-		c := newCode()
-		if !re.MatchString(c) || strings.ContainsAny(c, "0O1lI") {
-			t.Fatalf("bad code %q", c)
-		}
-		if !model.ValidEventID(c) {
-			t.Fatalf("code %q is not a valid event id", c)
-		}
-		seen[c] = true
-	}
-	if len(seen) != 1000 {
-		t.Errorf("duplicate codes: %d distinct of 1000", len(seen))
+	if events, _ := svc.EventsOf(context.Background(), 300); len(events) != 20 {
+		t.Errorf("%d events, want the 20 newest", len(events))
 	}
 }

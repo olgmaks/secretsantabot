@@ -11,10 +11,8 @@
 | `GOOGLE_APPLICATION_CREDENTIALS` | yes¹ | – | Path to the service-account key file (alternative to the above) |
 | `FIREBASE_DATABASE_ID` | no | `default` | Firestore database id. `default` is a *named* database, not the implicit `(default)` |
 | `FIREBASE_PROJECT_ID` | no | from key | Firebase project id |
-| `FIRESTORE_USERS_COLLECTION` | no | `users` | Firestore collection for users |
-| `FIRESTORE_EVENTS_COLLECTION` | no | `events` | Firestore collection for events |
 | `INIT_DATA_MAX_AGE` | no | `24h` | How long a Mini App session (Telegram's signed initData) is accepted |
-| `PORT` | no | `8080` | HTTP port. Set automatically by Render / Heroku |
+| `PORT` | no | `8080` | HTTP port. Set automatically by Render |
 
 ¹ Set one of `FIREBASE_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS`.
 ² Without it the bot runs in long-polling mode with no Mini App (local development).
@@ -37,14 +35,25 @@ A single static Go binary (`cmd/secretsantabot`) with the templates and assets e
 
 Layout:
 
-| Package | What |
-|---|---|
-| `cmd/secretsantabot` | `main`: configuration, wiring, HTTP server, graceful shutdown |
-| `internal/model` | Users, events, results; Firestore field names (compatible with the earlier Java version) |
-| `internal/santa` | Rules: create, join, draw (`AssignPairs`), title validation, invite codes |
-| `internal/store` | Firestore store (transactions for joins and draws) and an in-memory store for tests |
-| `internal/telegram` | Chat texts, links, chat log, update handler, bot profile + webhook/polling setup |
-| `internal/web` | Mini App screens and assets, initData auth, webhook endpoint |
+```
+cmd/secretsantabot/        main: configuration, Firestore, HTTP server, graceful shutdown
+internal/
+  app/                     wires everything together (used by main and the end-to-end tests)
+  config/                  environment variables
+  model/                   users, events, results, errors; Firestore field names (same as the Java version)
+  santa/                   the rules: create, join, draw (AssignPairs), title validation, invite codes
+  store/                   Firestore storage (transactions for joins and draws)
+    storetest/             in-memory store + contract test every store must pass
+  telegram/                chat texts, links, chat log, update handler, bot profile and webhook setup
+    telegramtest/          fake Bot API server and signed Mini App initData for tests
+  web/                     Mini App screens, templates and assets (embedded), initData auth, webhook
+test/
+  e2e/                     the whole bot driven over HTTP against the fake Bot API
+  integration/             Firestore store against a real database (build tag `integration`)
+```
+
+Unit tests live next to the code they test (`*_test.go`), as Go tooling expects; tests that drive the
+whole app from the outside live in `test/`.
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 
@@ -89,36 +98,20 @@ docker run -p 8080:8080 \
   santabot
 ```
 
-## Heroku
-
-Uses the Go buildpack (`// +heroku install ./cmd/secretsantabot` in `go.mod`).
-
-```sh
-heroku config:set TELEGRAM_BOT_API_TOKEN=<token> FIREBASE_CREDENTIALS="$(base64 -i key.json)"
-```
-
 ## Tests
 
 ```sh
 go test -race ./...
 ```
 
-Everything runs without credentials: the Mini App, the webhook and the bot are driven end to end against an
-in-memory store and a fake Telegram Bot API server (through the real Telegram client library).
+Runs the unit tests and the end-to-end tests: the Mini App, the webhook and long polling are driven through the
+real Telegram client against a fake Bot API server and an in-memory store. No credentials needed.
 
-With Firestore available the store and app tests also run against it, in throwaway `it_*` collections that are
-deleted afterwards:
+Integration tests against a real Firestore database are opt-in. They use throwaway `it_*` collections and delete
+them afterwards:
 
 ```sh
-# against the emulator (no credentials)
-firebase emulators:exec --only firestore --project demo-santa "go test -race ./..."
-# or with an emulator already running:
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 go test -race ./...
-
-# against the real project
-FIRESTORE_IT=true FIREBASE_DATABASE_ID=default GOOGLE_APPLICATION_CREDENTIALS=key.json go test -race ./...
+GOOGLE_APPLICATION_CREDENTIALS=key.json FIREBASE_DATABASE_ID=default go test -tags integration ./test/integration
 ```
-
-When `FIRESTORE_EMULATOR_HOST` is set the app skips credentials (project id defaults to `demo-santa`).
 
 > Only one instance may poll Telegram per bot token. A second one gets `409 Conflict`.

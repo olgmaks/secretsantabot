@@ -4,8 +4,15 @@
 package model
 
 import (
+	"errors"
 	"regexp"
 	"strconv"
+)
+
+// Errors returned by stores.
+var (
+	ErrNotFound      = errors.New("not found")
+	ErrAlreadyExists = errors.New("already exists")
 )
 
 // Event statuses.
@@ -22,7 +29,7 @@ type User struct {
 	Username  string `firestore:"username,omitempty"`
 }
 
-// Event is a Secret Santa event. Its Firestore document id is a short random code used in invite links.
+// Event is a Secret Santa event. Its id is a short random code used in invite links.
 type Event struct {
 	ID           string `firestore:"-"`
 	Title        string `firestore:"title"`
@@ -39,13 +46,13 @@ type Event struct {
 }
 
 // IsOpen reports whether people can still join.
-func (e *Event) IsOpen() bool { return e.Status == StatusOpen }
+func (e Event) IsOpen() bool { return e.Status == StatusOpen }
 
 // IsAdmin reports whether userID organises the event.
-func (e *Event) IsAdmin(userID int64) bool { return e.Admin.ID == userID }
+func (e Event) IsAdmin(userID int64) bool { return e.Admin.ID == userID }
 
 // HasParticipant reports whether userID takes part.
-func (e *Event) HasParticipant(userID int64) bool {
+func (e Event) HasParticipant(userID int64) bool {
 	for _, p := range e.Participants {
 		if p.ID == userID {
 			return true
@@ -55,10 +62,10 @@ func (e *Event) HasParticipant(userID int64) bool {
 }
 
 // ParticipantCount is the number of people taking part.
-func (e *Event) ParticipantCount() int { return len(e.Participants) }
+func (e Event) ParticipantCount() int { return len(e.Participants) }
 
 // ReceiverOf returns who giverID gives a present to, once the draw is done.
-func (e *Event) ReceiverOf(giverID int64) (User, bool) {
+func (e Event) ReceiverOf(giverID int64) (User, bool) {
 	receiverID, ok := e.Assignments[strconv.FormatInt(giverID, 10)]
 	if !ok {
 		return User{}, false
@@ -112,9 +119,10 @@ type Pair struct {
 	Receiver User
 }
 
-// DrawResult is the outcome of a draw. Event and Pairs are set only when Status is DrawDone.
+// DrawResult is the outcome of a draw. Event is the event after the attempt (unset when
+// Status is DrawNotFound); Pairs is set only when Status is DrawDone.
 type DrawResult struct {
 	Status DrawStatus
-	Event  *Event
+	Event  Event
 	Pairs  []Pair
 }

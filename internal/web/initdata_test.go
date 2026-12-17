@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/olgmaks/secretsantabot/internal/telegram/telegramtest"
 )
 
 const (
@@ -78,15 +80,21 @@ func TestRejectsGarbage(t *testing.T) {
 			t.Errorf("%q accepted", data)
 		}
 	}
-	// correctly signed, but no user
-	noUser := regexp.MustCompile(`&user=[^&]+`).ReplaceAllString(signInitData(unitToken, 1, "A", "", true, "", authDate), "")
+	// correctly signed, but without a real user
+	noUser := telegramtest.Sign(unitToken, telegramtest.InitData{AuthDate: time.Unix(authDate, 0)})
 	if _, ok := v.Validate(noUser); ok {
-		t.Error("data without a user accepted")
+		t.Error("data without a user id accepted")
 	}
 }
 
 func TestSignerMatchesTelegramFormat(t *testing.T) {
-	d, ok := validatorAt(unitToken, authDate).Validate(signInitData(unitToken, 42, "Іван", "ivan", false, "ABC", authDate))
+	d, ok := validatorAt(unitToken, authDate).Validate(telegramtest.Sign(unitToken, telegramtest.InitData{
+		UserID:     42,
+		FirstName:  "Іван",
+		Username:   "ivan",
+		StartParam: "ABC",
+		AuthDate:   time.Unix(authDate, 0),
+	}))
 	if !ok || d.User.ID != 42 || d.User.FirstName != "Іван" || d.User.Username != "ivan" || d.CanWriteToPM || d.StartParam != "ABC" {
 		t.Errorf("%+v %v", d, ok)
 	}

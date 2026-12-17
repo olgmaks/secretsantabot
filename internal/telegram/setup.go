@@ -23,13 +23,13 @@ func WebhookSecret(botToken string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// Connect sets up the bot's profile and how it receives updates:
+// Setup sets up the bot's profile and how it receives updates:
 //   - with a public HTTPS URL (deployed): webhook mode. Telegram posts updates to WebhookPath,
 //     which also wakes the app on hosts that sleep when idle (Render).
-//   - without (local dev): long polling, which runs until ctx is canceled.
+//   - without (local dev): the webhook is removed, so the caller can poll with bot.Start.
 //
 // Only one of them can be active per bot token, so use a separate test bot for local development.
-func Connect(ctx context.Context, api *bot.Bot, links *Links, botToken string) error {
+func Setup(ctx context.Context, api *bot.Bot, links *Links, botToken string) error {
 	setUpProfile(ctx, api, links)
 	if links.MiniAppEnabled() {
 		url := links.PublicURL() + WebhookPath
@@ -46,8 +46,6 @@ func Connect(ctx context.Context, api *bot.Bot, links *Links, botToken string) e
 	if _, err := api.DeleteWebhook(ctx, &bot.DeleteWebhookParams{}); err != nil {
 		return fmt.Errorf("delete webhook: %w", err)
 	}
-	slog.Info("long polling mode (PUBLIC_URL not set, Mini App disabled)")
-	go api.Start(ctx)
 	return nil
 }
 

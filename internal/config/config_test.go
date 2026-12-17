@@ -15,7 +15,7 @@ func TestDefaults(t *testing.T) {
 	}
 	if c.Port != "8080" || c.PublicURL != "" || c.BotUsername != "SecretSaintNicholasBot" ||
 		c.CreatorID != 428951355 || c.FirebaseDatabaseID != "default" || c.InitDataMaxAge != 24*time.Hour ||
-		c.UsersCollection != "users" || c.EventsCollection != "events" || c.FirebaseCredentials != nil {
+		c.FirebaseCredentials != nil {
 		t.Errorf("defaults: %+v", c)
 	}
 }

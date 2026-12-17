@@ -26,7 +26,7 @@ func WelcomeText() string {
 Тут, у чаті, я повідомлятиму про все, що відбувається. А керувати подіями — у застосунку 👇`
 }
 
-func InvitationText(e *model.Event) string {
+func InvitationText(e model.Event) string {
 	if !e.IsOpen() {
 		return "🔒 <b>Реєстрацію на «" + Esc(e.Title) + "» закрито</b>\n\nЖеребкування вже відбулося."
 	}
@@ -49,23 +49,23 @@ func PrivateOnlyText() string {
 // Log messages have no buttons: the event name links into the Mini App when such a link
 // exists (eventLink != ""), otherwise it is plain text and the chat's menu button opens the app.
 
-func EventCreatedText(e *model.Event, eventLink, inviteLink string) string {
+func EventCreatedText(e model.Event, eventLink, inviteLink string) string {
 	return "🎉 <b>Подію " + eventRef(e, eventLink) + " створено!</b>\n\n" +
 		"Надішліть друзям посилання-запрошення:\n" + Esc(inviteLink)
 }
 
-func YouJoinedText(e *model.Event, eventLink string) string {
+func YouJoinedText(e model.Event, eventLink string) string {
 	return "✅ Ви приєдналися до <b>" + eventRef(e, eventLink) + "</b>\n" +
 		"👥 " + Participants(e.ParticipantCount()) + " · чекаємо на жеребкування"
 }
 
-func NewParticipantText(e *model.Event, eventLink string, participant model.User) string {
+func NewParticipantText(e model.Event, eventLink string, participant model.User) string {
 	return "➕ Новий учасник у <b>" + eventRef(e, eventLink) + "</b>: " + Name(participant) + "\n" +
 		"👥 " + Participants(e.ParticipantCount())
 }
 
 // YourReceiverText is the secret message each participant gets. The receiver's name is under a spoiler.
-func YourReceiverText(e *model.Event, eventLink string, giver, receiver model.User) string {
+func YourReceiverText(e model.Event, eventLink string, giver, receiver model.User) string {
 	greeting := giver.FirstName
 	if greeting == "" {
 		greeting = "Привіт"
@@ -76,7 +76,7 @@ func YourReceiverText(e *model.Event, eventLink string, giver, receiver model.Us
 		"<i>Торкніться, щоб побачити. Тссс… це секрет 🤫</i>"
 }
 
-func DrawSummaryText(e *model.Event, eventLink string, delivered int, notDelivered []model.User) string {
+func DrawSummaryText(e model.Event, eventLink string, delivered int, notDelivered []model.User) string {
 	var b strings.Builder
 	b.WriteString("🎲 <b>Жеребкування " + eventRef(e, eventLink) + " проведено</b>\n")
 	b.WriteString("📬 Надіслано " + strconv.Itoa(delivered) + " з " + strconv.Itoa(e.ParticipantCount()))
@@ -92,7 +92,7 @@ func DrawSummaryText(e *model.Event, eventLink string, delivered int, notDeliver
 }
 
 // eventRef is «Title», as a link into the app when one is given.
-func eventRef(e *model.Event, eventLink string) string {
+func eventRef(e model.Event, eventLink string) string {
 	title := "«" + Esc(e.Title) + "»"
 	if eventLink == "" {
 		return title
@@ -101,7 +101,7 @@ func eventRef(e *model.Event, eventLink string) string {
 }
 
 // ShareText is the message suggested when sharing an invite link (plain text, not HTML).
-func ShareText(e *model.Event) string {
+func ShareText(e model.Event) string {
 	return "🎅 Запрошую тебе на Таємного Миколая «" + e.Title + "»! Відкрий посилання, щоб приєднатися 🎁"
 }
 

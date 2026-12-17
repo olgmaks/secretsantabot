@@ -1,79 +1,162 @@
-// Package storetest provides stores for tests: always in memory, and Firestore when available.
-//
-// Firestore tests run against the emulator (FIRESTORE_EMULATOR_HOST) or, with FIRESTORE_IT=true,
-// against the real project using throwaway "it_*" collections that are deleted afterwards.
 package storetest
 
 import (
 	"context"
-	"crypto/rand"
-	"os"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
 	"testing"
 
-	"cloud.google.com/go/firestore"
-
+	"github.com/olgmaks/secretsantabot/internal/model"
 	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/store"
 )
 
-// FirestoreEnabled reports whether Firestore tests should run.
-func FirestoreEnabled() bool {
-	return os.Getenv("FIRESTORE_EMULATOR_HOST") != "" || os.Getenv("FIRESTORE_IT") == "true"
-}
-
-// Stores returns the stores to run a test against, by name.
-func Stores() map[string]func(t *testing.T) santa.Store {
-	stores := map[string]func(t *testing.T) santa.Store{
-		"memory": func(*testing.T) santa.Store { return store.NewMemory() },
-	}
-	if FirestoreEnabled() {
-		stores["firestore"] = func(t *testing.T) santa.Store {
-			client := Client(t)
-			users, events := Collection("users"), Collection("events")
-			t.Cleanup(func() { DeleteAll(t, client, users, events) })
-			return store.NewFirestore(client, users, events)
-		}
-	}
-	return stores
-}
-
-// Client connects to the emulator or the project from the environment and closes on cleanup.
-func Client(t *testing.T) *firestore.Client {
-	t.Helper()
-	project, database := os.Getenv("FIREBASE_PROJECT_ID"), os.Getenv("FIREBASE_DATABASE_ID")
-	if os.Getenv("FIRESTORE_EMULATOR_HOST") != "" {
-		project = "demo-santa"
-	}
-	if project == "" {
-		project = firestore.DetectProjectID
-	}
-	if database == "" {
-		database = firestore.DefaultDatabaseID
-	}
-	client, err := firestore.NewClientWithDatabase(context.Background(), project, database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { client.Close() })
-	return client
-}
-
-// Collection returns a unique throwaway collection name.
-func Collection(name string) string { return "it_" + name + "_" + rand.Text()[:8] }
-
-// DeleteAll removes every document in the collections.
-func DeleteAll(t *testing.T, client *firestore.Client, collections ...string) {
+// TestStore checks that a store implementation behaves as santa.Store requires.
+// newStore must return an empty store.
+func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 	ctx := context.Background()
-	for _, c := range collections {
-		refs, err := client.Collection(c).DocumentRefs(ctx).GetAll()
-		if err != nil {
-			t.Errorf("list %s: %v", c, err)
-			continue
+
+	t.Run("users", func(t *testing.T) {
+		s := newStore(t)
+		if _, err := s.User(ctx, 1); !errors.Is(err, model.ErrNotFound) {
+			t.Fatalf("unknown user: %v, want ErrNotFound", err)
 		}
-		for _, ref := range refs {
-			if _, err := ref.Delete(ctx); err != nil {
-				t.Errorf("delete %s: %v", ref.Path, err)
+		u := model.User{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}
+		if err := s.SaveUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		u.Username = ""
+		if err := s.SaveUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.User(ctx, 1); err != nil || got != u {
+			t.Errorf("User = %+v, %v; want %+v", got, err, u)
+		}
+	})
+
+	t.Run("events", func(t *testing.T) {
+		s := newStore(t)
+		if _, err := s.Event(ctx, "missing"); !errors.Is(err, model.ErrNotFound) {
+			t.Fatalf("unknown event: %v, want ErrNotFound", err)
+		}
+		admin := model.User{ID: 1, FirstName: "Олена"}
+		e := model.Event{
+			ID:             "Code000001",
+			Title:          "Офіс 🎄",
+			Admin:          admin,
+			Participants:   []model.User{admin},
+			ParticipantIDs: []int64{1},
+			Status:         model.StatusOpen,
+			CreatedAt:      1765800000000,
+		}
+		if err := s.CreateEvent(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CreateEvent(ctx, e); !errors.Is(err, model.ErrAlreadyExists) {
+			t.Errorf("duplicate id: %v, want ErrAlreadyExists", err)
+		}
+		got, err := s.Event(ctx, e.ID)
+		if err != nil || got.ID != e.ID || got.Title != e.Title || got.Admin != admin ||
+			!slices.Equal(got.ParticipantIDs, e.ParticipantIDs) || got.CreatedAt != e.CreatedAt ||
+			got.Assignments != nil {
+			t.Errorf("Event = %+v, %v; want %+v", got, err, e)
+		}
+
+		err = s.UpdateEvent(ctx, e.ID, func(e *model.Event) (bool, error) {
+			e.Status = model.StatusClosed
+			e.Assignments = map[string]int64{"1": 1}
+			return true, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.Event(ctx, e.ID); got.IsOpen() || got.Assignments["1"] != 1 {
+			t.Errorf("update not written: %+v", got)
+		}
+
+		skip := func(e *model.Event) (bool, error) { e.Title = "skipped"; return false, nil }
+		if err := s.UpdateEvent(ctx, e.ID, skip); err != nil {
+			t.Errorf("skipped update: %v", err)
+		}
+		boom := errors.New("boom")
+		fail := func(e *model.Event) (bool, error) { e.Title = "failed"; return true, boom }
+		if err := s.UpdateEvent(ctx, e.ID, fail); !errors.Is(err, boom) {
+			t.Errorf("failed update: %v, want %v", err, boom)
+		}
+		if got, _ := s.Event(ctx, e.ID); got.Title != e.Title {
+			t.Errorf("title %q: skipped or failed updates must not be written", got.Title)
+		}
+
+		called := false
+		missing := func(*model.Event) (bool, error) { called = true; return true, nil }
+		if err := s.UpdateEvent(ctx, "missing", missing); !errors.Is(err, model.ErrNotFound) || called {
+			t.Errorf("update missing: %v, called=%v", err, called)
+		}
+	})
+
+	t.Run("events of a user, newest first", func(t *testing.T) {
+		s := newStore(t)
+		for i := range 5 {
+			ids := []int64{7}
+			if i%2 == 0 {
+				ids = append(ids, 8)
+			}
+			e := model.Event{
+				ID:             fmt.Sprintf("Event%05d", i),
+				Title:          fmt.Sprint(i),
+				ParticipantIDs: ids,
+				Status:         model.StatusOpen,
+				CreatedAt:      int64(1000 + i),
+			}
+			if err := s.CreateEvent(ctx, e); err != nil {
+				t.Fatal(err)
 			}
 		}
+		check := func(userID int64, limit int, want ...string) {
+			t.Helper()
+			got, err := s.EventsOf(ctx, userID, limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if titles := titlesOf(got); !slices.Equal(titles, want) {
+				t.Errorf("EventsOf(%d, %d) = %v, want %v", userID, limit, titles, want)
+			}
+		}
+		check(7, 3, "4", "3", "2")
+		check(8, 10, "4", "2", "0")
+		check(9, 10)
+	})
+
+	t.Run("concurrent updates are not lost", func(t *testing.T) {
+		s := newStore(t)
+		if err := s.CreateEvent(ctx, model.Event{ID: "Busy000001", Status: model.StatusOpen}); err != nil {
+			t.Fatal(err)
+		}
+		const writers = 10
+		var wg sync.WaitGroup
+		for i := range writers {
+			wg.Go(func() {
+				err := s.UpdateEvent(ctx, "Busy000001", func(e *model.Event) (bool, error) {
+					e.ParticipantIDs = append(e.ParticipantIDs, int64(i))
+					return true, nil
+				})
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		if got, _ := s.Event(ctx, "Busy000001"); len(got.ParticipantIDs) != writers {
+			t.Errorf("%d of %d updates kept", len(got.ParticipantIDs), writers)
+		}
+	})
+}
+
+func titlesOf(events []model.Event) []string {
+	titles := make([]string, len(events))
+	for i, e := range events {
+		titles[i] = e.Title
 	}
+	return titles
 }

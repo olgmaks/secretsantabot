@@ -24,11 +24,8 @@ type Config struct {
 	FirebaseCredentials []byte
 	FirebaseProjectID   string
 	FirebaseDatabaseID  string
-	EmulatorHost        string
 
-	UsersCollection  string
-	EventsCollection string
-	InitDataMaxAge   time.Duration
+	InitDataMaxAge time.Duration
 }
 
 // FromEnv reads the configuration from the environment via getenv (os.Getenv in production).
@@ -47,9 +44,6 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TelegramAPIURL:     get("TELEGRAM_API_URL", ""),
 		FirebaseProjectID:  get("FIREBASE_PROJECT_ID", ""),
 		FirebaseDatabaseID: get("FIREBASE_DATABASE_ID", "default"),
-		EmulatorHost:       get("FIRESTORE_EMULATOR_HOST", ""),
-		UsersCollection:    get("FIRESTORE_USERS_COLLECTION", "users"),
-		EventsCollection:   get("FIRESTORE_EVENTS_COLLECTION", "events"),
 	}
 	if c.BotToken == "" {
 		return c, errors.New("TELEGRAM_BOT_API_TOKEN is not set")

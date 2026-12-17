@@ -1,7 +1,5 @@
 module github.com/olgmaks/secretsantabot
 
-// +heroku install ./cmd/secretsantabot
-
 go 1.26.0
 
 require (
