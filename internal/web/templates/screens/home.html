@@ -1,0 +1,36 @@
+<section class="screen"
+         data-main-text="🎁 Створити подію" data-main-action="get:/app/ui/new">
+
+    <div class="hero">
+        <div class="hero-emoji">🎅</div>
+        <h1>Таємний Миколай</h1>
+        <p class="hint">Привіт, {{or .Me.FirstName "друже"}}! Обмін подарунками без метушні 🎁</p>
+    </div>
+{{if not .Events}}
+    <div class="section">
+        <div class="steps">
+            <div class="step"><span class="step-num">1</span><span>Створіть подію</span></div>
+            <div class="step"><span class="step-num">2</span><span>Надішліть друзям посилання-запрошення</span></div>
+            <div class="step"><span class="step-num">3</span><span>Проведіть жеребкування — кожен <b>таємно</b> дізнається, кому дарує подарунок</span></div>
+        </div>
+    </div>
+    <p class="footnote">Отримали запрошення від друзів? Просто відкрийте їхнє посилання.</p>
+{{- else}}
+    <div class="section-header">Мої події</div>
+    <div class="section">
+    {{- range .Events}}
+        <a class="row row-link" data-get="/app/ui/events/{{.ID}}" href="#">
+            <span class="row-icon">{{if .IsOpen}}🎄{{else}}🎁{{end}}</span>
+            <span class="row-main">
+                <span class="row-title">{{.Title}}</span>
+                <span class="row-sub">
+                    <span>{{participants .ParticipantCount}}</span>
+                    {{- if .IsAdmin $.Me.ID}}<span> · 👑 організатор</span>{{end}}
+                </span>
+            </span>
+            {{if .IsOpen}}<span class="chip chip-open">Реєстрація</span>{{else}}<span class="chip chip-closed">Проведено</span>{{end}}
+        </a>
+    {{- end}}
+    </div>
+{{- end}}
+</section>

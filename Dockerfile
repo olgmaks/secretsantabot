@@ -1,12 +1,12 @@
-FROM maven:3.9-eclipse-temurin-25 AS build
-COPY src /home/app/src
-COPY pom.xml /home/app
-RUN mvn -f /home/app/pom.xml clean package
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /santabot ./cmd/secretsantabot
 
-#
-# Package stage
-#
-FROM eclipse-temurin:25-jre
-COPY --from=build /home/app/target/botapp.jar /usr/local/lib/app.jar
+# Static binary (templates and assets embedded) on a minimal image with CA certificates
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /santabot /santabot
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","/usr/local/lib/app.jar"]
+ENTRYPOINT ["/santabot"]

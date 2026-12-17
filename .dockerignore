@@ -1,0 +1,9 @@
+.git
+.idea
+.claude
+.vscode
+*.md
+SecretSaintNicholasBot*
+*firebase-adminsdk*.json
+*service-account*.json
+.env

@@ -1,0 +1,70 @@
+package web
+
+import (
+	"context"
+	"time"
+
+	"github.com/go-telegram/bot"
+
+	"github.com/olgmaks/secretsantabot/internal/model"
+)
+
+// InitDataHeader carries Telegram's signed initData on every Mini App request (no cookies:
+// Telegram Web runs Mini Apps in an iframe where cookies are often blocked).
+const InitDataHeader = "X-Telegram-Init-Data"
+
+// InitData is the verified identity of a Mini App user.
+type InitData struct {
+	User model.User
+	// CanWriteToPM tells whether the bot may send this user private messages.
+	CanWriteToPM bool
+	// StartParam is the "startapp" parameter of the link that opened the app (an event code), may be empty.
+	StartParam string
+	AuthDate   int64
+}
+
+// InitDataValidator verifies the initData string Telegram passes to a Mini App
+// (https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)
+// and rejects data older than MaxAge.
+type InitDataValidator struct {
+	token  string
+	maxAge time.Duration
+	now    func() time.Time
+}
+
+func NewInitDataValidator(botToken string, maxAge time.Duration) *InitDataValidator {
+	return &InitDataValidator{token: botToken, maxAge: maxAge, now: time.Now}
+}
+
+// Validate returns the verified user, or false if the data is missing, forged, malformed or too old.
+func (v *InitDataValidator) Validate(raw string) (InitData, bool) {
+	if raw == "" {
+		return InitData{}, false
+	}
+	data, err := bot.ValidateWebAppInitData(raw, v.token)
+	if err != nil || data.User == nil || data.User.ID == 0 {
+		return InitData{}, false
+	}
+	age := v.now().Unix() - int64(data.AuthDate)
+	if age > int64(v.maxAge/time.Second) || age < -300 {
+		return InitData{}, false
+	}
+	u := data.User
+	return InitData{
+		User:         model.User{ID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Username: u.Username},
+		CanWriteToPM: u.AllowsWriteToPM,
+		StartParam:   data.StartParam,
+		AuthDate:     int64(data.AuthDate),
+	}, true
+}
+
+type initDataKey struct{}
+
+func withInitData(ctx context.Context, d InitData) context.Context {
+	return context.WithValue(ctx, initDataKey{}, d)
+}
+
+func initDataFrom(ctx context.Context) InitData {
+	d, _ := ctx.Value(initDataKey{}).(InitData)
+	return d
+}

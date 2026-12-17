@@ -1,0 +1,17 @@
+<section class="screen"
+         data-back="/app/ui/events/{{.Event.ID}}">
+
+    <div class="hero hero-small">
+        <div class="hero-emoji">🎅</div>
+        <p class="hint">{{.Event.Title}}</p>
+        <h1>Ви — Таємний Миколай для…</h1>
+    </div>
+
+    <button type="button" class="reveal" aria-label="Показати ім'я">
+        <span class="reveal-avatar avatar av-{{avatar .Receiver.ID}}">{{initial .Receiver}}</span>
+        <span class="reveal-name">{{plainName .Receiver}}</span>
+        <span class="reveal-hint">👆 Торкніться, щоб побачити</span>
+    </button>
+
+    <p class="footnote">Тссс… це секрет 🤫 Нікому не кажіть, кого ви витягли.</p>
+</section>

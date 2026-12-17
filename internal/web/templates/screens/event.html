@@ -1,0 +1,58 @@
+<section class="screen"
+         data-back="/app/ui/home"
+         {{- with .Banner}}{{with .Haptic}} data-haptic="{{.}}"{{end}}{{end}}
+         {{- with .MainText}} data-main-text="{{.}}"{{end}}
+         {{- with .MainAction}} data-main-action="{{.}}"{{end}}
+         {{- with .MainConfirm}} data-main-confirm="{{.}}"{{end}}>
+{{with .Banner}}
+    <div class="banner banner-{{.Kind}}">{{.Text}}</div>
+{{end}}
+    <div class="hero hero-small">
+        <div class="hero-emoji">{{if .Event.IsOpen}}🎄{{else}}🎁{{end}}</div>
+        <h1>{{.Event.Title}}</h1>
+        <p>
+            {{if .Event.IsOpen}}<span class="chip chip-open">🟢 Реєстрація відкрита</span>
+            {{- else}}<span class="chip chip-closed">🔒 Жеребкування проведено</span>{{end}}
+        </p>
+    </div>
+{{if .Event.IsOpen}}
+    <!-- Invite (while registration is open) -->
+    <div class="section-header">Запрошення</div>
+    <div class="section">
+        <div class="invite">
+            <div class="invite-link">{{.InviteLink}}</div>
+            <div class="invite-actions">
+                <button type="button" class="btn btn-primary" data-share="{{.ShareURL}}">📤 Поділитися</button>
+                <button type="button" class="btn btn-secondary" data-copy="{{.InviteLink}}">📋 Копіювати</button>
+            </div>
+        </div>
+    </div>
+{{end}}
+    <!-- Participants -->
+    <div class="section-header">Учасники · {{.Event.ParticipantCount}}</div>
+    <div class="section">
+{{- range .Event.Participants}}
+        <div class="row">
+            <span class="avatar av-{{avatar .ID}}">{{initial .}}</span>
+            <span class="row-main">
+                <span class="row-title">{{plainName .}}</span>
+            </span>
+            {{- if $.Event.IsAdmin .ID}}
+            <span class="row-badge">👑 організатор</span>
+            {{- end}}
+        </div>
+{{- end}}
+    </div>
+{{if .Event.IsOpen}}
+    {{- if .CanDraw}}
+    <p class="footnote">Коли всі зберуться — проведіть жеребкування 🎲</p>
+    {{- else if .IsAdmin}}
+    <p class="footnote">Запросіть хоча б ще одного учасника, щоб провести жеребкування.</p>
+    {{- end}}
+    {{- if not .IsAdmin}}
+    <p class="footnote">⏳ Чекаємо, поки організатор проведе жеребкування. Ми напишемо вам у чат.</p>
+    {{- end}}
+{{- else}}
+    <p class="footnote">Натисніть «Кому я дарую?», щоб переглянути свого підопічного.</p>
+{{- end}}
+</section>

@@ -1,0 +1,23 @@
+<section class="screen"
+         data-back="/app/ui/home"
+         data-main-text="Створити" data-main-action="submit:create-form" data-main-write-access="true">
+
+    <div class="hero hero-small">
+        <div class="hero-emoji">✏️</div>
+        <h1>Нова подія</h1>
+        <p class="hint">Як назвемо ваш обмін подарунками?</p>
+    </div>
+
+    <form id="create-form" data-post="/app/ui/events" autocomplete="off">
+        <div class="section">
+            <input class="input" type="text" name="title" required autofocus
+                   maxlength="{{.MaxLength}}" value="{{.Title}}"
+                   placeholder="Наприклад: Офіс 2026 або Родина 🎄">
+        </div>
+    </form>
+{{- if .Error}}
+    <p class="footnote error-text">{{.Error}}</p>
+{{- else}}
+    <p class="footnote">Після створення ви отримаєте посилання-запрошення для друзів.</p>
+{{- end}}
+</section>

@@ -1,0 +1,31 @@
+<section class="screen"
+         data-back="/app/ui/home"
+         data-main-text="Приєднатися 🎁"
+         data-main-action="post:/app/ui/events/{{.Event.ID}}/join"
+         data-main-write-access="true">
+
+    <div class="hero">
+        <div class="hero-emoji">💌</div>
+        <p class="hint">Вас запрошено на Таємного Миколая</p>
+        <h1>{{.Event.Title}}</h1>
+    </div>
+
+    <div class="section">
+        <div class="row">
+            <span class="avatar av-{{avatar .Event.Admin.ID}}">{{initial .Event.Admin}}</span>
+            <span class="row-main">
+                <span class="row-title">{{plainName .Event.Admin}}</span>
+                <span class="row-sub">організатор</span>
+            </span>
+            <span class="row-badge">👑</span>
+        </div>
+        <div class="row">
+            <span class="row-icon">👥</span>
+            <span class="row-main">
+                <span class="row-title">Вже {{participants .Event.ParticipantCount}}</span>
+            </span>
+        </div>
+    </div>
+
+    <p class="footnote">Після жеребкування бот таємно напише вам, кому ви даруєте подарунок 🤫</p>
+</section>

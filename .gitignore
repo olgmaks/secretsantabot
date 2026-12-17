@@ -1,35 +1,14 @@
-HELP.md
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# Build output
+/santabot
+/secretsantabot
+/bin/
+*.test
+*.out
+coverage.*
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
+### IntelliJ IDEA / VS Code ###
 .idea
-*.iws
 *.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
 .vscode/
 
 ### Secrets ###
@@ -40,6 +19,6 @@ build/
 .claude
 .DS_Store
 
-### Telegram abilities bot local state (MapDB, named after the bot username) ###
+### Local state of the earlier Java version (MapDB, named after the bot username) ###
 SecretSaintNicholasBot
 SecretSaintNicholasBot.*
