@@ -48,13 +48,27 @@ Layout:
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 
-## Render (production)
+## Render (production, native Go runtime, no Docker)
 
-1. Render → service → *Environment*: `TELEGRAM_BOT_API_TOKEN`, `FIREBASE_CREDENTIALS` (base64 key),
-   `PUBLIC_URL=https://secretsantabot-0sit.onrender.com`.
-2. Deploy (Docker). On startup the bot sets the webhook, the menu button and its descriptions.
-3. Once, in [@BotFather](https://t.me/BotFather): `/mybots` → bot → *Bot Settings* → *Configure Mini App* →
-   *Enable Mini App* → URL `https://secretsantabot-0sit.onrender.com/app`.
+1. Render → *New* → *Web Service* → this repository, branch with the Go code.
+   - **Language:** Go
+   - **Build Command:** `go build -trimpath -ldflags="-s -w" -o bin/secretsantabot ./cmd/secretsantabot`
+   - **Start Command:** `./bin/secretsantabot`
+   - **Health Check Path:** `/health`
+2. *Environment*:
+
+   | Key | Value |
+   |---|---|
+   | `TELEGRAM_BOT_API_TOKEN` | token from @BotFather |
+   | `FIREBASE_CREDENTIALS` | the service-account key, base64: `base64 -i key.json \| pbcopy` |
+   | `PUBLIC_URL` | the service URL Render shows, e.g. `https://secretsantabot-0sit.onrender.com` (no trailing path) |
+
+   Optional: `TELEGRAM_BOT_CREATOR_ID` (error reports, default `428951355`), `TELEGRAM_BOT_API_USERNAME`
+   (default `SecretSaintNicholasBot`), `FIREBASE_DATABASE_ID` (default `default`). Don't set `PORT`: Render does.
+3. Deploy. On startup the bot sets the webhook, the menu button and its descriptions (see the log line
+   `webhook mode: Telegram will deliver updates`).
+4. Once, in [@BotFather](https://t.me/BotFather): `/mybots` → bot → *Bot Settings* → *Configure Mini App* →
+   *Enable Mini App* → URL `<PUBLIC_URL>/app`. If the URL changed (new service), update it there too.
    This makes invite links `t.me/SecretSaintNicholasBot?startapp=<code>` open the app directly.
 
 ## Local
