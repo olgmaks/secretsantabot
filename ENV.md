@@ -50,11 +50,12 @@ internal/
 test/
   e2e/                     the whole bot driven over HTTP against the fake Bot API
   telegram/                chat texts, tested through the exported API
+  web/                     Mini App login (initData) check, tested through the exported API
   integration/             Firestore store against a real database (build tag `integration`)
 ```
 
 Unit tests live next to the code they test (`*_test.go`), as Go tooling expects; tests that use only a
-package's exported API (`test/telegram`) or drive the whole app from the outside live in `test/`.
+package's exported API (`test/telegram`, `test/web`) or drive the whole app from the outside live in `test/`.
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 

@@ -1,4 +1,4 @@
-package web
+package web_test
 
 import (
 	"regexp"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/olgmaks/secretsantabot/internal/telegram/telegramtest"
+	"github.com/olgmaks/secretsantabot/internal/web"
 )
 
 const (
@@ -20,10 +21,18 @@ const (
 		"&hash=da3b7cace022a8c51060f0c74952af160bee83ae05783842ece4d5803e181d47"
 )
 
-func validatorAt(token string, unix int64) *InitDataValidator {
-	v := NewInitDataValidator(token, 24*time.Hour)
-	v.now = func() time.Time { return time.Unix(unix, 0) }
-	return v
+// clockedValidator validates as of a fixed time.
+type clockedValidator struct {
+	v   *web.InitDataValidator
+	now time.Time
+}
+
+func (c clockedValidator) Validate(raw string) (web.InitData, bool) {
+	return c.v.ValidateAt(raw, c.now)
+}
+
+func validatorAt(token string, unix int64) clockedValidator {
+	return clockedValidator{v: web.NewInitDataValidator(token, 24*time.Hour), now: time.Unix(unix, 0)}
 }
 
 func TestAcceptsDataSignedByTelegramAlgorithm(t *testing.T) {

@@ -29,15 +29,22 @@ type InitData struct {
 type InitDataValidator struct {
 	token  string
 	maxAge time.Duration
-	now    func() time.Time
 }
 
 func NewInitDataValidator(botToken string, maxAge time.Duration) *InitDataValidator {
-	return &InitDataValidator{token: botToken, maxAge: maxAge, now: time.Now}
+	return &InitDataValidator{token: botToken, maxAge: maxAge}
 }
 
 // Validate returns the verified user, or false if the data is missing, forged, malformed or too old.
 func (v *InitDataValidator) Validate(raw string) (InitData, bool) {
+	return v.ValidateAt(raw, time.Now())
+}
+
+// ValidateAt is Validate as of the time now.
+func (v *InitDataValidator) ValidateAt(
+	raw string,
+	now time.Time,
+) (InitData, bool) {
 	if raw == "" {
 		return InitData{}, false
 	}
@@ -45,13 +52,18 @@ func (v *InitDataValidator) Validate(raw string) (InitData, bool) {
 	if err != nil || data.User == nil || data.User.ID == 0 {
 		return InitData{}, false
 	}
-	age := v.now().Unix() - int64(data.AuthDate)
+	age := now.Unix() - int64(data.AuthDate)
 	if age > int64(v.maxAge/time.Second) || age < -300 {
 		return InitData{}, false
 	}
 	u := data.User
 	return InitData{
-		User:         model.User{ID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Username: u.Username},
+		User: model.User{
+			ID:        u.ID,
+			FirstName: u.FirstName,
+			LastName:  u.LastName,
+			Username:  u.Username,
+		},
 		CanWriteToPM: u.AllowsWriteToPM,
 		StartParam:   data.StartParam,
 		AuthDate:     int64(data.AuthDate),
