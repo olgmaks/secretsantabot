@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-telegram/bot"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/models"
 )
 
@@ -31,8 +32,9 @@ type InitDataValidator struct {
 	maxAge time.Duration
 }
 
-func NewInitDataValidator(botToken string, maxAge time.Duration) *InitDataValidator {
-	return &InitDataValidator{token: botToken, maxAge: maxAge}
+// NewInitDataValidator checks initData against cfg's bot token and accepts it for cfg.InitDataMaxAge.
+func NewInitDataValidator(cfg config.Config) *InitDataValidator {
+	return &InitDataValidator{token: cfg.BotToken, maxAge: cfg.InitDataMaxAge}
 }
 
 // Validate returns the verified user, or false if the data is missing, forged, malformed or too old.

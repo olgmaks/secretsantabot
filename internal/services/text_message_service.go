@@ -1,59 +1,54 @@
 package services
 
 import (
+	"bytes"
+	htmltemplate "html/template"
+	"log/slog"
 	"strconv"
 	"strings"
+	texttemplate "text/template"
 	"unicode/utf8"
 
 	"github.com/olgmaks/secretsantabot/internal/models"
+	"github.com/olgmaks/secretsantabot/internal/views/messages"
 )
 
-// TextMessageService writes the bot's chat messages (Telegram HTML parse mode) and the display
-// helpers the Mini App views share. The chat is a log: each message records something that
-// happened and never changes afterwards. User-provided values are always escaped.
+// TextMessageService writes the bot's chat messages from the templates in views/messages
+// (Telegram HTML; values are escaped by the templates) and the display helpers the Mini App
+// views share. The chat is a log: each message records something that happened and never
+// changes afterwards.
 type TextMessageService struct {
 	links *LinkService
+	chat  *htmltemplate.Template // *.html: Telegram HTML messages
+	plain *texttemplate.Template // *.txt: plain-text messages
 }
 
 func NewTextMessageService(links *LinkService) *TextMessageService {
-	return &TextMessageService{links: links}
+	t := &TextMessageService{links: links}
+	funcs := map[string]any{
+		"name":         t.PlainName, // escaped by html/template
+		"participants": t.Participants,
+	}
+	t.chat = htmltemplate.Must(htmltemplate.New("").Funcs(funcs).ParseFS(messages.Files, "*.html"))
+	t.plain = texttemplate.Must(texttemplate.New("").Funcs(funcs).ParseFS(messages.Files, "*.txt"))
+	return t
 }
 
 // ---------- chat: welcome ----------
 
-func (t *TextMessageService) Welcome() string {
-	return `🎅 <b>Таємний Миколай</b>
+func (t *TextMessageService) Welcome() string { return t.render("welcome.html", nil) }
 
-Обмін подарунками з друзями, колегами чи родиною:
+func (t *TextMessageService) WelcomeNoApp() string { return t.render("welcome-no-app.html", nil) }
 
-1️⃣ Створіть подію
-2️⃣ Надішліть друзям посилання-запрошення
-3️⃣ Проведіть жеребкування — кожен <b>таємно</b> дізнається, кому дарує подарунок 🎁
-
-Тут, у чаті, я повідомлятиму про все, що відбувається. А керувати подіями — у застосунку 👇`
-}
+func (t *TextMessageService) PrivateOnly() string { return t.render("private-only.html", nil) }
 
 func (t *TextMessageService) Invitation(e models.SecretSantaEvent) string {
-	if !e.IsOpen() {
-		return "🔒 <b>Реєстрацію на «" + t.Esc(e.Title) + "» закрито</b>\n\nЖеребкування вже відбулося."
-	}
-	return "💌 <b>Вас запрошено на Таємного Миколая «" + t.Esc(e.Title) + "»!</b>\n\n" +
-		"👑 Організатор: " + t.Name(e.Admin) + "\n" +
-		"👥 Вже " + t.Participants(e.ParticipantCount()) + "\n\n" +
-		"Натисніть кнопку нижче, щоб приєднатися 👇"
-}
-
-func (t *TextMessageService) WelcomeNoApp() string {
-	return "🎅 <b>Таємний Миколай</b>\n\nЗастосунок ще не налаштовано — спробуйте трохи пізніше."
-}
-
-func (t *TextMessageService) PrivateOnly() string {
-	return "🎅 Я працюю в особистих повідомленнях — напишіть мені напряму 👇"
+	return t.render("invitation.html", map[string]any{"Event": e})
 }
 
 // BotError is the error report sent to the bot's creator.
 func (t *TextMessageService) BotError(err error) string {
-	return "⚠️ <b>Bot error</b>\n<code>" + t.Esc(err.Error()) + "</code>"
+	return t.render("bot-error.html", map[string]any{"Error": err.Error()})
 }
 
 // ---------- chat: event log ----------
@@ -62,18 +57,15 @@ func (t *TextMessageService) BotError(err error) string {
 // exists (LinkService.EventLink), otherwise it is plain text and the chat's menu button opens the app.
 
 func (t *TextMessageService) EventCreated(e models.SecretSantaEvent) string {
-	return "🎉 <b>Подію " + t.eventRef(e) + " створено!</b>\n\n" +
-		"Надішліть друзям посилання-запрошення:\n" + t.Esc(t.links.Invite(e.ID))
+	return t.render("event-created.html", t.eventData(e, "Invite", t.links.Invite(e.ID)))
 }
 
 func (t *TextMessageService) YouJoined(e models.SecretSantaEvent) string {
-	return "✅ Ви приєдналися до <b>" + t.eventRef(e) + "</b>\n" +
-		"👥 " + t.Participants(e.ParticipantCount()) + " · чекаємо на жеребкування"
+	return t.render("you-joined.html", t.eventData(e))
 }
 
 func (t *TextMessageService) NewParticipant(e models.SecretSantaEvent, participant models.SecretSantaUser) string {
-	return "➕ Новий учасник у <b>" + t.eventRef(e) + "</b>: " + t.Name(participant) + "\n" +
-		"👥 " + t.Participants(e.ParticipantCount())
+	return t.render("new-participant.html", t.eventData(e, "Participant", participant))
 }
 
 // YourReceiver is the secret message each participant gets. The receiver's name is under a spoiler.
@@ -81,14 +73,7 @@ func (t *TextMessageService) YourReceiver(
 	e models.SecretSantaEvent,
 	giver, receiver models.SecretSantaUser,
 ) string {
-	greeting := giver.FirstName
-	if greeting == "" {
-		greeting = "Привіт"
-	}
-	return "🎅 <b>" + t.Esc(greeting) + ", жеребкування " + t.eventRef(e) + " відбулося!</b>\n\n" +
-		"Ви — Таємний Миколай для:\n" +
-		"<tg-spoiler>🎁 <b>" + t.Name(receiver) + "</b></tg-spoiler>\n\n" +
-		"<i>Торкніться, щоб побачити. Тссс… це секрет 🤫</i>"
+	return t.render("your-receiver.html", t.eventData(e, "Giver", giver, "Receiver", receiver))
 }
 
 func (t *TextMessageService) DrawSummary(
@@ -96,33 +81,37 @@ func (t *TextMessageService) DrawSummary(
 	delivered int,
 	notDelivered []models.SecretSantaUser,
 ) string {
-	var b strings.Builder
-	b.WriteString("🎲 <b>Жеребкування " + t.eventRef(e) + " проведено</b>\n")
-	b.WriteString("📬 Надіслано " + strconv.Itoa(delivered) + " з " + strconv.Itoa(e.ParticipantCount()))
-	if len(notDelivered) > 0 {
-		names := make([]string, len(notDelivered))
-		for i, u := range notDelivered {
-			names[i] = t.Name(u)
-		}
-		b.WriteString("\n\n⚠️ Не вдалося написати: " + strings.Join(names, ", ") +
-			"\nВони побачать результат у застосунку.")
-	}
-	return b.String()
-}
-
-// eventRef is «Title», as a link into the app when there is one.
-func (t *TextMessageService) eventRef(e models.SecretSantaEvent) string {
-	title := "«" + t.Esc(e.Title) + "»"
-	link := t.links.EventLink(e.ID)
-	if link == "" {
-		return title
-	}
-	return `<a href="` + t.Esc(link) + `">` + title + "</a>"
+	return t.render("draw-summary.html", t.eventData(e, "Delivered", delivered, "NotDelivered", notDelivered))
 }
 
 // Share is the message suggested when sharing an invite link (plain text, not HTML).
 func (t *TextMessageService) Share(e models.SecretSantaEvent) string {
-	return "🎅 Запрошую тебе на Таємного Миколая «" + e.Title + "»! Відкрий посилання, щоб приєднатися 🎁"
+	var b bytes.Buffer
+	if err := t.plain.ExecuteTemplate(&b, "share.txt", e); err != nil {
+		slog.Error("could not render message", "template", "share.txt", "error", err)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// eventData is the data of an event message: the event, its link into the app
+// (for the "event-ref" part) and extra key/value pairs.
+func (t *TextMessageService) eventData(e models.SecretSantaEvent, keyValues ...any) map[string]any {
+	data := map[string]any{"Event": e, "EventLink": t.links.EventLink(e.ID)}
+	for i := 0; i+1 < len(keyValues); i += 2 {
+		data[keyValues[i].(string)] = keyValues[i+1]
+	}
+	return data
+}
+
+// render executes a chat message template. The templates are embedded and tested, so an error
+// here is a bug; it is logged and the message is empty.
+func (t *TextMessageService) render(name string, data any) string {
+	var b bytes.Buffer
+	if err := t.chat.ExecuteTemplate(&b, name, data); err != nil {
+		slog.Error("could not render message", "template", name, "error", err)
+		return ""
+	}
+	return strings.TrimSpace(b.String())
 }
 
 // ---------- display helpers (also used by the Mini App views) ----------

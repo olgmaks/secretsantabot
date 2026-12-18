@@ -3,22 +3,33 @@ package services
 import (
 	"net/url"
 	"strings"
+
+	"github.com/olgmaks/secretsantabot/internal/config"
 )
+
+// MainAppChecker reports whether the bot has a Main Mini App configured in BotFather.
+// TelegramService implements it.
+type MainAppChecker interface {
+	HasMainApp() bool
+}
 
 // LinkService builds every link the bot and the Mini App hand out.
 type LinkService struct {
 	publicURL   string
 	botUsername string
-	hasMainApp  func() bool
+	telegram    MainAppChecker
 }
 
-// NewLinkService takes the app's public URL, the bot's username and whether the bot has a
-// Main Mini App configured in BotFather (TelegramService.HasMainApp).
-func NewLinkService(publicURL, botUsername string, hasMainApp func() bool) *LinkService {
+// NewLinkService takes the app's public URL and the bot's username from the config, and asks
+// telegram whether the bot has a Main Mini App.
+func NewLinkService(
+	cfg config.Config,
+	telegram MainAppChecker,
+) *LinkService {
 	return &LinkService{
-		publicURL:   strings.TrimRight(publicURL, "/"),
-		botUsername: botUsername,
-		hasMainApp:  hasMainApp,
+		publicURL:   strings.TrimRight(cfg.PublicURL, "/"),
+		botUsername: cfg.BotUsername,
+		telegram:    telegram,
 	}
 }
 
@@ -38,7 +49,7 @@ func (l *LinkService) AppEvent(eventID string) string { return l.App() + "?event
 // so the link goes through the chat instead (?start=) and the bot answers with a button that opens
 // the event. Both kinds keep working if the setting changes later.
 func (l *LinkService) Invite(eventID string) string {
-	if l.hasMainApp() {
+	if l.telegram.HasMainApp() {
 		return l.Bot() + "?startapp=" + eventID
 	}
 	return l.Bot() + "?start=" + eventID
@@ -48,7 +59,7 @@ func (l *LinkService) Invite(eventID string) string {
 // Only Main Mini App links (?startapp=) open an app from plain text; web_app buttons are the only
 // other way, and log messages deliberately have no buttons.
 func (l *LinkService) EventLink(eventID string) string {
-	if l.MiniAppEnabled() && l.hasMainApp() {
+	if l.MiniAppEnabled() && l.telegram.HasMainApp() {
 		return l.Bot() + "?startapp=" + eventID
 	}
 	return ""

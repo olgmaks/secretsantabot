@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/models"
 	"github.com/olgmaks/secretsantabot/internal/services"
 )
@@ -13,8 +14,9 @@ func texts(mainApp bool) *services.TextMessageService {
 	return textsFor("bot", mainApp)
 }
 
-func textsFor(botUsername string, mainApp bool) *services.TextMessageService {
-	links := services.NewLinkService("https://santa.example.com", botUsername, func() bool { return mainApp })
+func textsFor(botUsername string, hasMainApp bool) *services.TextMessageService {
+	cfg := config.Config{PublicURL: "https://santa.example.com", BotUsername: botUsername}
+	links := services.NewLinkService(cfg, mainApp(hasMainApp))
 	return services.NewTextMessageService(links)
 }
 

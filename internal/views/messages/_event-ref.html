@@ -1,0 +1,4 @@
+{{/* «Title», as a link into the Mini App when there is one. Data: .Event, .EventLink */}}
+{{- define "event-ref" -}}
+{{if .EventLink}}<a href="{{.EventLink}}">«{{.Event.Title}}»</a>{{else}}«{{.Event.Title}}»{{end}}
+{{- end}}

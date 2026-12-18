@@ -11,11 +11,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
-	"github.com/olgmaks/secretsantabot/internal/app"
 	"github.com/olgmaks/secretsantabot/internal/config"
+	"github.com/olgmaks/secretsantabot/internal/controllers"
 	"github.com/olgmaks/secretsantabot/internal/services"
+	"github.com/olgmaks/secretsantabot/internal/views"
 )
 
 func main() {
@@ -32,47 +32,71 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, err := services.OpenFirestoreService(ctx, services.FirestoreConfig{
-		ProjectID:   cfg.FirebaseProjectID,
-		DatabaseID:  cfg.FirebaseDatabaseID,
-		Credentials: cfg.FirebaseCredentials,
-	})
+
+	// Beans
+	c := config.NewIocContainer()
+	c.Bind[context.Context]().ToInstance(ctx)
+	c.Bind[config.Config]().ToInstance(cfg)
+	if errors.Join(
+		// Services
+		c.Bind[*services.FirestoreService]().ToConstructor(services.OpenFirestoreService),
+		c.Bind[services.Repository]().ToConstructor(services.NewFirestoreRepository),
+		c.Bind[*services.TelegramService]().ToConstructor(services.NewTelegramService),
+		c.Bind[services.MainAppChecker]().ToConstructor(services.NewMainAppChecker),
+		c.Bind[*services.LinkService]().ToConstructor(services.NewLinkService),
+		c.Bind[*services.TextMessageService]().ToConstructor(services.NewTextMessageService),
+		c.Bind[*services.SecretSantaService]().ToConstructor(services.NewSecretSantaService),
+		c.Bind[*services.NotificationService]().ToConstructor(services.NewNotificationService),
+
+		// Views
+		c.Bind[*views.Views]().ToConstructor(views.New),
+
+		// Controllers
+		c.Bind[*controllers.BotController]().ToConstructor(controllers.NewBotController),
+		c.Bind[*controllers.MiniAppController]().ToConstructor(controllers.NewMiniAppController),
+		c.Bind[*controllers.WebhookController]().ToConstructor(controllers.NewWebhookController),
+		c.Bind[*controllers.InitDataValidator]().ToConstructor(controllers.NewInitDataValidator),
+		c.Bind[http.Handler]().ToConstructor(controllers.NewRouter),
+		c.Bind[*services.WebServerService]().ToConstructor(services.NewWebServerService),
+	) != nil {
+		return err
+	}
+
+	// Instances
+	db, err := c.GetInstance[*services.FirestoreService]() // connects to Firestore
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-
-	a, err := app.New(cfg, db)
+	telegram, err := c.GetInstance[*services.TelegramService]()
 	if err != nil {
 		return err
 	}
-	server := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           a.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
+	links, err := c.GetInstance[*services.LinkService]()
+	if err != nil {
+		return err
 	}
-	serveErr := make(chan error, 1)
-	go func() { serveErr <- server.ListenAndServe() }()
-	slog.Info("listening", "port", cfg.Port)
+	botController, err := c.GetInstance[*controllers.BotController]()
+	if err != nil {
+		return err
+	}
+	webServer, err := c.GetInstance[*services.WebServerService]()
+	if err != nil {
+		return err
+	}
+	telegram.OnUpdate(botController.HandleUpdate) // updates from long polling
 
+	// Bot: sets up the webhook, or long-polls without a public URL
 	botDone := make(chan struct{})
 	go func() {
 		defer close(botDone)
-		a.RunBot(ctx)
+		telegram.Run(ctx, links)
 	}()
 
-	select {
-	case err := <-serveErr:
+	// Web server: the Mini App and the webhook, until ctx is canceled
+	if err := webServer.ServeUntilDone(ctx); err != nil {
 		return err
-	case <-ctx.Done():
 	}
-	slog.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	err = server.Shutdown(shutdownCtx)
 	<-botDone // polling stops with ctx; finish handling the updates it took
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
 	return nil
 }

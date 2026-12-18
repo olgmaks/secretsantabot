@@ -4,13 +4,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/services"
 )
 
+// mainApp stands in for TelegramService: it says whether a Main Mini App is configured.
+type mainApp bool
+
+func (m mainApp) HasMainApp() bool { return bool(m) }
+
 func TestLinks(t *testing.T) {
-	yes := func() bool { return true }
-	no := func() bool { return false }
-	l := services.NewLinkService("https://santa.example.com/", "SantaBot", yes)
+	cfg := config.Config{PublicURL: "https://santa.example.com/", BotUsername: "SantaBot"}
+	l := services.NewLinkService(cfg, mainApp(true))
+	noMainApp := services.NewLinkService(cfg, mainApp(false))
 	check := func(got, want string) {
 		t.Helper()
 		if got != want {
@@ -23,11 +29,13 @@ func TestLinks(t *testing.T) {
 	check(l.App(), "https://santa.example.com/app")
 	check(l.AppEvent("ABC"), "https://santa.example.com/app?event=ABC")
 	check(l.Invite("ABC"), "https://t.me/SantaBot?startapp=ABC")
-	check(services.NewLinkService("https://santa.example.com", "SantaBot", no).Invite("ABC"), "https://t.me/SantaBot?start=ABC")
+	check(noMainApp.Invite("ABC"), "https://t.me/SantaBot?start=ABC")
 	check(l.EventLink("ABC"), "https://t.me/SantaBot?startapp=ABC")
-	check(services.NewLinkService("https://santa.example.com", "SantaBot", no).EventLink("ABC"), "")
-	if services.NewLinkService("", "SantaBot", yes).MiniAppEnabled() || services.NewLinkService("http://localhost:8080", "SantaBot", yes).MiniAppEnabled() {
-		t.Error("Telegram needs HTTPS")
+	check(noMainApp.EventLink("ABC"), "")
+	for _, url := range []string{"", "http://localhost:8080"} {
+		if services.NewLinkService(config.Config{PublicURL: url}, mainApp(true)).MiniAppEnabled() {
+			t.Errorf("%q: Telegram needs HTTPS", url)
+		}
 	}
 	check(l.ShareURL("https://t.me/bot?startapp=X", "Привіт & до зустрічі"),
 		"https://t.me/share/url?url=https%3A%2F%2Ft.me%2Fbot%3Fstartapp%3DX"+

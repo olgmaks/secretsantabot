@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/controllers"
 	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
@@ -32,7 +33,7 @@ func (c clockedValidator) Validate(raw string) (controllers.InitData, bool) {
 }
 
 func validatorAt(token string, unix int64) clockedValidator {
-	return clockedValidator{v: controllers.NewInitDataValidator(token, 24*time.Hour), now: time.Unix(unix, 0)}
+	return clockedValidator{v: controllers.NewInitDataValidator(config.Config{BotToken: token, InitDataMaxAge: 24 * time.Hour}), now: time.Unix(unix, 0)}
 }
 
 func TestAcceptsDataSignedByTelegramAlgorithm(t *testing.T) {

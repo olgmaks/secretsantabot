@@ -1,0 +1,7 @@
+🎲 <b>Жеребкування {{template "event-ref" .}} проведено</b>
+📬 Надіслано {{.Delivered}} з {{.Event.ParticipantCount}}
+{{- if .NotDelivered}}
+
+⚠️ Не вдалося написати: {{range $i, $u := .NotDelivered}}{{if $i}}, {{end}}{{name $u}}{{end}}
+Вони побачать результат у застосунку.
+{{- end}}

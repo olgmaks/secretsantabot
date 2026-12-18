@@ -14,7 +14,10 @@ type NotificationService struct {
 	texts    *TextMessageService
 }
 
-func NewNotificationService(telegram *TelegramService, texts *TextMessageService) *NotificationService {
+func NewNotificationService(
+	telegram *TelegramService,
+	texts *TextMessageService,
+) *NotificationService {
 	return &NotificationService{telegram: telegram, texts: texts}
 }
 

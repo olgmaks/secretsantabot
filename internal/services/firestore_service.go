@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/models"
 )
 
@@ -31,41 +32,41 @@ type FirestoreService struct {
 	events *firestore.CollectionRef
 }
 
-// FirestoreConfig says which Firestore database to use.
-type FirestoreConfig struct {
-	// ProjectID may be empty to take it from the credentials.
-	ProjectID  string
-	DatabaseID string
-	// Credentials is a service-account key as JSON; empty means Application Default Credentials
-	// (e.g. GOOGLE_APPLICATION_CREDENTIALS).
-	Credentials []byte
-}
-
-// OpenFirestoreService connects to Firestore with the default collections. Close it when done.
-func OpenFirestoreService(ctx context.Context, cfg FirestoreConfig) (*FirestoreService, error) {
+// OpenFirestoreService connects to the Firestore database in cfg with the default collections.
+// An empty project id is taken from the credentials; empty credentials mean Application Default
+// Credentials (e.g. GOOGLE_APPLICATION_CREDENTIALS). Close it when done.
+func OpenFirestoreService(ctx context.Context, cfg config.Config) (*FirestoreService, error) {
 	var opts []option.ClientOption
-	if len(cfg.Credentials) > 0 {
-		opts = append(opts, option.WithAuthCredentialsJSON(option.ServiceAccount, cfg.Credentials))
+	if len(cfg.FirebaseCredentials) > 0 {
+		opts = append(opts, option.WithAuthCredentialsJSON(option.ServiceAccount, cfg.FirebaseCredentials))
 	} else {
 		slog.Info("no Firebase credentials given, using Application Default Credentials")
 	}
-	projectID := cmp.Or(cfg.ProjectID, firestore.DetectProjectID)
-	client, err := firestore.NewClientWithDatabase(ctx, projectID, cfg.DatabaseID, opts...)
+	projectID := cmp.Or(cfg.FirebaseProjectID, firestore.DetectProjectID)
+	client, err := firestore.NewClientWithDatabase(ctx, projectID, cfg.FirebaseDatabaseID, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("connect to Firestore: %w", err)
 	}
-	slog.Info("using Firestore", "database", cfg.DatabaseID)
+	slog.Info("using Firestore", "database", cfg.FirebaseDatabaseID)
 	return NewFirestoreService(client, UsersCollection, EventsCollection), nil
 }
 
 // NewFirestoreService uses an existing client and the given collections.
-func NewFirestoreService(client *firestore.Client, usersCollection, eventsCollection string) *FirestoreService {
+func NewFirestoreService(
+	client *firestore.Client,
+	usersCollection string,
+	eventsCollection string,
+) *FirestoreService {
 	return &FirestoreService{
 		client: client,
 		users:  client.Collection(usersCollection),
 		events: client.Collection(eventsCollection),
 	}
 }
+
+// NewFirestoreRepository returns db as the Repository, so the Repository bean is the
+// FirestoreService instance, not a second connection.
+func NewFirestoreRepository(db *FirestoreService) Repository { return db }
 
 // Close closes the client.
 func (f *FirestoreService) Close() error { return f.client.Close() }

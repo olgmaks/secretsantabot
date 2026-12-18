@@ -21,8 +21,9 @@ type WebhookController struct {
 	onUpdate services.UpdateHandler
 }
 
-func NewWebhookController(secret string, onUpdate services.UpdateHandler) *WebhookController {
-	return &WebhookController{secret: secret, onUpdate: onUpdate}
+// NewWebhookController checks updates against the telegram webhook secret and passes them to bot.
+func NewWebhookController(telegram *services.TelegramService, bot *BotController) *WebhookController {
+	return &WebhookController{secret: telegram.WebhookSecret(), onUpdate: bot.HandleUpdate}
 }
 
 // Receive handles one update posted by Telegram.

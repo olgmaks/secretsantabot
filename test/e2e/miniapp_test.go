@@ -273,7 +273,7 @@ func TestErrors(t *testing.T) {
 	equal(t, status, http.StatusInternalServerError, "panic status")
 	contains(t, body, "Щось пішло не так", "panic shows the error screen")
 
-	h.app.HandleUpdate(context.Background(), decodeUpdate(t, update(maria, "private", "/start")))
+	h.bot.HandleUpdate(context.Background(), decodeUpdate(t, update(maria, "private", "/start")))
 	report := h.tg.OnlyMessageTo(t, 777)
 	contains(t, report.Text, "⚠️ <b>Bot error</b>\n<code>", "error reported to the creator")
 	contains(t, report.Text, "database &lt;down&gt;", "escaped error")

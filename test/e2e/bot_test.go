@@ -61,7 +61,7 @@ func TestWebhook(t *testing.T) {
 
 func TestWithoutPublicURLTheBotHasNoApp(t *testing.T) {
 	h := start(t, publicURL(""))
-	h.app.HandleUpdate(context.Background(), decodeUpdate(t, update(maria, "private", "/start")))
+	h.bot.HandleUpdate(context.Background(), decodeUpdate(t, update(maria, "private", "/start")))
 	m := h.tg.OnlyMessageTo(t, maria)
 	contains(t, m.Text, "Застосунок ще не налаштовано", "no app")
 	if m.ReplyMarkup != nil {
@@ -73,9 +73,9 @@ func TestWebhookModeSetup(t *testing.T) {
 	h := start(t, publicURL("https://santa.test/"))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	h.app.RunBot(ctx) // returns once the webhook is set
+	h.telegram.Run(ctx, h.links) // returns once the webhook is set
 	if ctx.Err() != nil {
-		t.Fatal("RunBot kept running in webhook mode")
+		t.Fatal("Run kept running in webhook mode")
 	}
 
 	hook := h.tg.Calls("setWebhook")
@@ -102,7 +102,7 @@ func TestLongPolling(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		h.app.RunBot(ctx)
+		h.telegram.Run(ctx, h.links)
 	}()
 
 	deadline := time.Now().Add(5 * time.Second)

@@ -1,0 +1,12 @@
+{{if .Event.IsOpen -}}
+💌 <b>Вас запрошено на Таємного Миколая «{{.Event.Title}}»!</b>
+
+👑 Організатор: {{name .Event.Admin}}
+👥 Вже {{participants .Event.ParticipantCount}}
+
+Натисніть кнопку нижче, щоб приєднатися 👇
+{{- else -}}
+🔒 <b>Реєстрацію на «{{.Event.Title}}» закрито</b>
+
+Жеребкування вже відбулося.
+{{- end}}

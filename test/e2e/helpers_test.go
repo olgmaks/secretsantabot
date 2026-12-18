@@ -11,13 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
-	"github.com/olgmaks/secretsantabot/internal/app"
 	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/controllers"
 	"github.com/olgmaks/secretsantabot/internal/services"
+	"github.com/olgmaks/secretsantabot/internal/views"
 	"github.com/olgmaks/secretsantabot/test/storetest"
 	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
@@ -35,10 +34,12 @@ const (
 
 // harness is the app under test with its fake Telegram.
 type harness struct {
-	t      *testing.T
-	app    *app.App
-	tg     *telegramtest.FakeBotAPI
-	server *httptest.Server
+	t        *testing.T
+	telegram *services.TelegramService
+	links    *services.LinkService
+	bot      *controllers.BotController
+	tg       *telegramtest.FakeBotAPI
+	server   *httptest.Server
 }
 
 type option func(*config.Config)
@@ -63,13 +64,29 @@ func startWithStore(t *testing.T, store services.Repository, opts ...option) *ha
 		o(&cfg)
 	}
 	tg := telegramtest.NewFakeBotAPI(t, token)
-	a, err := app.New(cfg, store, bot.WithServerURL(tg.URL))
+
+	// The same beans as cmd/secretsantabot, on the in-memory store and the fake Telegram
+	cfg.TelegramAPIURL = tg.URL
+	telegram, err := services.NewTelegramService(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(a.Handler())
+	links := services.NewLinkService(cfg, telegram)
+	texts := services.NewTextMessageService(links)
+	secretSanta := services.NewSecretSantaService(store)
+	notifications := services.NewNotificationService(telegram, texts)
+	pages := views.New(texts)
+	botController := controllers.NewBotController(cfg, telegram, secretSanta, links, texts)
+	telegram.OnUpdate(botController.HandleUpdate)
+	handler := controllers.NewRouter(
+		controllers.NewMiniAppController(secretSanta, notifications, links, texts, pages),
+		controllers.NewWebhookController(telegram, botController),
+		controllers.NewInitDataValidator(cfg),
+		pages,
+	)
+	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &harness{t: t, app: a, tg: tg, server: server}
+	return &harness{t: t, telegram: telegram, links: links, bot: botController, tg: tg, server: server}
 }
 
 // request sends a Mini App request; initData may be empty.

@@ -9,6 +9,7 @@ import (
 
 	tgmodels "github.com/go-telegram/bot/models"
 
+	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/models"
 	"github.com/olgmaks/secretsantabot/internal/services"
 )
@@ -24,20 +25,20 @@ type BotController struct {
 	creatorID   int64
 }
 
-// NewBotController creates the controller. Errors are reported to creatorID unless it is 0.
+// NewBotController creates the controller. Errors are reported to cfg.CreatorID unless it is 0.
 func NewBotController(
+	cfg config.Config,
 	telegram *services.TelegramService,
 	secretSanta *services.SecretSantaService,
 	links *services.LinkService,
 	texts *services.TextMessageService,
-	creatorID int64,
 ) *BotController {
 	return &BotController{
 		telegram:    telegram,
 		secretSanta: secretSanta,
 		links:       links,
 		texts:       texts,
-		creatorID:   creatorID,
+		creatorID:   cfg.CreatorID,
 	}
 }
 

@@ -12,6 +12,8 @@ import (
 
 	"github.com/go-telegram/bot"
 	tgmodels "github.com/go-telegram/bot/models"
+
+	"github.com/olgmaks/secretsantabot/internal/config"
 )
 
 // WebhookPath is where Telegram posts updates in webhook mode.
@@ -35,18 +37,22 @@ type TelegramService struct {
 	mainAppCheckedAt time.Time
 }
 
-// NewTelegramService creates the Bot API client. Options are passed to the client
-// (for example bot.WithServerURL for a self-hosted Bot API server or a test server).
-func NewTelegramService(token string, opts ...bot.Option) (*TelegramService, error) {
+// NewTelegramService creates the Bot API client for the bot token in cfg. It talks to
+// cfg.TelegramAPIURL when set (a self-hosted Bot API server or a test server).
+func NewTelegramService(cfg config.Config) (*TelegramService, error) {
+	token := cfg.BotToken
 	t := &TelegramService{token: token}
-	opts = append([]bot.Option{
+	opts := []bot.Option{
 		bot.WithSkipGetMe(),
 		bot.WithDefaultHandler(func(ctx context.Context, _ *bot.Bot, u *tgmodels.Update) {
 			if t.onUpdate != nil {
 				t.onUpdate(ctx, u)
 			}
 		}),
-	}, opts...)
+	}
+	if cfg.TelegramAPIURL != "" {
+		opts = append(opts, bot.WithServerURL(cfg.TelegramAPIURL))
+	}
 	api, err := bot.New(token, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("telegram client: %w", err)
@@ -54,6 +60,9 @@ func NewTelegramService(token string, opts ...bot.Option) (*TelegramService, err
 	t.api = api
 	return t, nil
 }
+
+// NewMainAppChecker returns telegram as the MainAppChecker the LinkService asks.
+func NewMainAppChecker(telegram *TelegramService) MainAppChecker { return telegram }
 
 // OnUpdate sets who handles updates received by Poll. Call it before Poll.
 func (t *TelegramService) OnUpdate(h UpdateHandler) { t.onUpdate = h }
@@ -145,6 +154,28 @@ func (t *TelegramService) Setup(ctx context.Context, links *LinkService) error {
 // Poll receives updates by long polling and passes them to the OnUpdate handler until ctx is canceled.
 func (t *TelegramService) Poll(ctx context.Context) {
 	t.api.Start(ctx)
+}
+
+// Run connects to Telegram, retrying while it is unreachable so a network hiccup at startup
+// doesn't leave the bot deaf; the Mini App works meanwhile. In webhook mode it then returns;
+// without a public URL it long-polls for updates until ctx is canceled.
+func (t *TelegramService) Run(ctx context.Context, links *LinkService) {
+	for delay := 2 * time.Second; ; delay = min(2*delay, 5*time.Minute) {
+		err := t.Setup(ctx, links)
+		if err == nil {
+			break
+		}
+		slog.Error("could not connect to Telegram, retrying", "error", err, "in", delay)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+	}
+	if !links.MiniAppEnabled() {
+		slog.Info("long polling mode (PUBLIC_URL not set, Mini App disabled)")
+		t.Poll(ctx)
+	}
 }
 
 // WebhookSecret is the secret Telegram sends with webhook updates.
