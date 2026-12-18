@@ -1,10 +1,11 @@
-package telegram
+package telegram_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/olgmaks/secretsantabot/internal/model"
+	"github.com/olgmaks/secretsantabot/internal/telegram"
 )
 
 func TestUkrainianPlurals(t *testing.T) {
@@ -14,17 +15,17 @@ func TestUkrainianPlurals(t *testing.T) {
 		22: "22 учасники", 25: "25 учасників", 101: "101 учасник", 111: "111 учасників",
 	}
 	for n, want := range cases {
-		if got := Participants(n); got != want {
-			t.Errorf("Participants(%d) = %q, want %q", n, got, want)
+		if got := telegram.Participants(n); got != want {
+			t.Errorf("telegram.Participants(%d) = %q, want %q", n, got, want)
 		}
 	}
 }
 
 func TestEsc(t *testing.T) {
-	if got := Esc(`<b>Tom & "Jerry"</b>`); got != "&lt;b&gt;Tom &amp; &quot;Jerry&quot;&lt;/b&gt;" {
+	if got := telegram.Esc(`<b>Tom & "Jerry"</b>`); got != "&lt;b&gt;Tom &amp; &quot;Jerry&quot;&lt;/b&gt;" {
 		t.Errorf("Esc = %q", got)
 	}
-	if Esc("") != "" {
+	if telegram.Esc("") != "" {
 		t.Error("Esc of empty")
 	}
 }
@@ -41,11 +42,11 @@ func TestDisplayNames(t *testing.T) {
 		{model.User{ID: 5, FirstName: "  ", LastName: "Коваль"}, "Коваль"},
 	}
 	for _, c := range cases {
-		if got := PlainName(c.u); got != c.want {
-			t.Errorf("PlainName(%+v) = %q, want %q", c.u, got, c.want)
+		if got := telegram.PlainName(c.u); got != c.want {
+			t.Errorf("telegram.PlainName(%+v) = %q, want %q", c.u, got, c.want)
 		}
 	}
-	if got := Name(model.User{ID: 5, FirstName: "<script>"}); got != "&lt;script&gt;" {
+	if got := telegram.Name(model.User{ID: 5, FirstName: "<script>"}); got != "&lt;script&gt;" {
 		t.Errorf("Name = %q", got)
 	}
 }
@@ -58,8 +59,8 @@ func TestInitials(t *testing.T) {
 		"У": {ID: 4},
 	}
 	for want, u := range cases {
-		if got := Initial(u); got != want {
-			t.Errorf("Initial(%+v) = %q, want %q", u, got, want)
+		if got := telegram.Initial(u); got != want {
+			t.Errorf("telegram.Initial(%+v) = %q, want %q", u, got, want)
 		}
 	}
 }
@@ -77,10 +78,10 @@ func TestChatLogEscapesUserInput(t *testing.T) {
 	admin := model.User{ID: 1, FirstName: "Олена"}
 	guest := model.User{ID: 2, FirstName: "<i>Hacker</i>"}
 	e := event("Офіс <2026>", admin, admin, guest)
-	if s := EventCreatedText(e, "", "https://t.me/bot?start=X"); !strings.Contains(s, "«Офіс &lt;2026&gt;»") {
+	if s := telegram.EventCreatedText(e, "", "https://t.me/bot?start=X"); !strings.Contains(s, "«Офіс &lt;2026&gt;»") {
 		t.Error(s)
 	}
-	s := NewParticipantText(e, "", guest)
+	s := telegram.NewParticipantText(e, "", guest)
 	if !strings.Contains(s, "&lt;i&gt;Hacker&lt;/i&gt;") || !strings.Contains(s, "2 учасники") {
 		t.Error(s)
 	}
@@ -89,25 +90,26 @@ func TestChatLogEscapesUserInput(t *testing.T) {
 func TestEventNameLinksIntoTheAppWhenPossible(t *testing.T) {
 	admin := model.User{ID: 1, FirstName: "Олена"}
 	e := event("Офіс <2026>", admin, admin)
-	if got := eventRef(e, "https://t.me/bot?startapp=X&a=1"); got != `<a href="https://t.me/bot?startapp=X&amp;a=1">«Офіс &lt;2026&gt;»</a>` {
-		t.Error(got)
-	}
-	if got := eventRef(e, ""); got != "«Офіс &lt;2026&gt;»" {
-		t.Error(got)
-	}
-	if s := YouJoinedText(e, "https://t.me/bot?startapp=X"); !strings.Contains(s, `<b><a href="https://t.me/bot?startapp=X">«Офіс`) {
+	link := `<a href="https://t.me/bot?startapp=X&amp;a=1">«Офіс &lt;2026&gt;»</a>`
+	if s := telegram.YouJoinedText(e, "https://t.me/bot?startapp=X&a=1"); !strings.Contains(s, "<b>"+link+"</b>") {
 		t.Error(s)
+	}
+	if s := telegram.YouJoinedText(e, ""); !strings.Contains(s, "<b>«Офіс &lt;2026&gt;»</b>") || strings.Contains(s, "<a ") {
+		t.Error(s)
+	}
+	if s := telegram.EventCreatedText(e, "", "https://t.me/bot?start=X"); strings.Contains(s, "<a ") {
+		t.Error("no link without an event link:", s)
 	}
 }
 
 func TestReceiverIsHiddenUnderSpoiler(t *testing.T) {
 	a := model.User{ID: 1, FirstName: "Олена"}
 	b := model.User{ID: 2, FirstName: "Марія"}
-	s := YourReceiverText(event("Офіс", a, a, b), "", a, b)
+	s := telegram.YourReceiverText(event("Офіс", a, a, b), "", a, b)
 	if !strings.Contains(s, "<tg-spoiler>🎁 <b>Марія</b></tg-spoiler>") || !strings.HasPrefix(s, "🎅 <b>Олена,") {
 		t.Error(s)
 	}
-	if s := YourReceiverText(event("Офіс", a, a, b), "", model.User{ID: 3}, b); !strings.HasPrefix(s, "🎅 <b>Привіт,") {
+	if s := telegram.YourReceiverText(event("Офіс", a, a, b), "", model.User{ID: 3}, b); !strings.HasPrefix(s, "🎅 <b>Привіт,") {
 		t.Error(s)
 	}
 }
@@ -116,10 +118,10 @@ func TestDrawSummaryListsUndelivered(t *testing.T) {
 	a := model.User{ID: 1, FirstName: "Олена"}
 	b := model.User{ID: 2, FirstName: "Іван", Username: "ivan"}
 	e := event("Офіс", a, a, b)
-	if s := DrawSummaryText(e, "", 2, nil); strings.Contains(s, "⚠️") || !strings.Contains(s, "Надіслано 2 з 2") {
+	if s := telegram.DrawSummaryText(e, "", 2, nil); strings.Contains(s, "⚠️") || !strings.Contains(s, "Надіслано 2 з 2") {
 		t.Error(s)
 	}
-	if s := DrawSummaryText(e, "", 1, []model.User{b}); !strings.Contains(s, "Не вдалося написати: Іван (@ivan)") {
+	if s := telegram.DrawSummaryText(e, "", 1, []model.User{b}); !strings.Contains(s, "Не вдалося написати: Іван (@ivan)") {
 		t.Error(s)
 	}
 }
