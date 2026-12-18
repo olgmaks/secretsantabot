@@ -15,7 +15,7 @@ import (
 
 	"github.com/olgmaks/secretsantabot/internal/app"
 	"github.com/olgmaks/secretsantabot/internal/config"
-	"github.com/olgmaks/secretsantabot/internal/store"
+	"github.com/olgmaks/secretsantabot/internal/services"
 )
 
 func main() {
@@ -32,7 +32,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, err := store.OpenFirestore(ctx, store.FirestoreConfig{
+	db, err := services.OpenFirestoreService(ctx, services.FirestoreConfig{
 		ProjectID:   cfg.FirebaseProjectID,
 		DatabaseID:  cfg.FirebaseDatabaseID,
 		Credentials: cfg.FirebaseCredentials,

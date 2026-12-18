@@ -11,17 +11,16 @@ import (
 
 	"cloud.google.com/go/firestore"
 
-	"github.com/olgmaks/secretsantabot/internal/model"
-	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/store"
+	"github.com/olgmaks/secretsantabot/internal/models"
+	"github.com/olgmaks/secretsantabot/internal/services"
 	"github.com/olgmaks/secretsantabot/test/storetest"
 )
 
 func TestFirestoreStore(t *testing.T) {
 	client := connect(t)
-	storetest.TestStore(t, func(t *testing.T) santa.Store {
+	storetest.TestRepository(t, func(t *testing.T) services.Repository {
 		users, events := collection(t, client, "users"), collection(t, client, "events")
-		return store.NewFirestore(client, users, events)
+		return services.NewFirestoreService(client, users, events)
 	})
 }
 
@@ -44,11 +43,11 @@ func TestReadsDocumentsWrittenByJavaVersion(t *testing.T) {
 		"status": "OPEN", "createdAt": int64(1765800000001), "assignments": nil,
 	})
 
-	st := store.NewFirestore(client, users, events)
-	if u, err := st.User(ctx, 7); err != nil || u != (model.SecretSantaUser{ID: 7, FirstName: "Олена"}) {
+	st := services.NewFirestoreService(client, users, events)
+	if u, err := st.User(ctx, 7); err != nil || u != (models.SecretSantaUser{ID: 7, FirstName: "Олена"}) {
 		t.Errorf("user %+v %v", u, err)
 	}
-	svc := santa.NewService(st)
+	svc := services.NewSecretSantaService(st)
 	e, err := svc.Event(ctx, "JavaEvent1")
 	if r, ok := e.ReceiverOf(7); err != nil || !ok || r.Username != "maria" || e.IsOpen() {
 		t.Errorf("event %+v %v", e, err)
@@ -56,11 +55,11 @@ func TestReadsDocumentsWrittenByJavaVersion(t *testing.T) {
 	if list, err := svc.EventsOf(ctx, 7); err != nil || len(list) != 2 || list[0].ID != "JavaEvent2" {
 		t.Errorf("events of 7: %+v %v", list, err)
 	}
-	newcomer := model.SecretSantaUser{ID: 9, FirstName: "Go"}
-	if r, _, err := svc.Join(ctx, "JavaEvent2", newcomer); err != nil || r != model.Joined {
+	newcomer := models.SecretSantaUser{ID: 9, FirstName: "Go"}
+	if r, _, err := svc.Join(ctx, "JavaEvent2", newcomer); err != nil || r != models.Joined {
 		t.Errorf("join a Java event: %v %v", r, err)
 	}
-	if r, err := svc.Draw(ctx, "JavaEvent2", 7); err != nil || r.Status != model.DrawDone {
+	if r, err := svc.Draw(ctx, "JavaEvent2", 7); err != nil || r.Status != models.DrawDone {
 		t.Errorf("draw a Java event: %v %v", r.Status, err)
 	}
 }

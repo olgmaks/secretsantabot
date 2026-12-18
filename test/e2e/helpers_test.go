@@ -16,9 +16,8 @@ import (
 
 	"github.com/olgmaks/secretsantabot/internal/app"
 	"github.com/olgmaks/secretsantabot/internal/config"
-	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/telegram"
-	"github.com/olgmaks/secretsantabot/internal/web"
+	"github.com/olgmaks/secretsantabot/internal/controllers"
+	"github.com/olgmaks/secretsantabot/internal/services"
 	"github.com/olgmaks/secretsantabot/test/storetest"
 	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
@@ -52,7 +51,7 @@ func start(t *testing.T, opts ...option) *harness {
 	return startWithStore(t, storetest.NewMemory(), opts...)
 }
 
-func startWithStore(t *testing.T, store santa.Store, opts ...option) *harness {
+func startWithStore(t *testing.T, store services.Repository, opts ...option) *harness {
 	t.Helper()
 	cfg := config.Config{
 		BotToken:       token,
@@ -85,7 +84,7 @@ func (h *harness) request(method, path, initData, form string) (int, string) {
 		h.t.Fatal(err)
 	}
 	if initData != "" {
-		req.Header.Set(web.InitDataHeader, initData)
+		req.Header.Set(controllers.InitDataHeader, initData)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -123,7 +122,7 @@ func (h *harness) ok(status int, body string) string {
 // webhook posts an update the way Telegram does; secret may be empty.
 func (h *harness) webhook(secret, body string) int {
 	h.t.Helper()
-	req, err := http.NewRequest(http.MethodPost, h.server.URL+telegram.WebhookPath, strings.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, h.server.URL+services.WebhookPath, strings.NewReader(body))
 	if err != nil {
 		h.t.Fatal(err)
 	}

@@ -11,21 +11,16 @@ import (
 )
 
 type Config struct {
-	Port        string
-	PublicURL   string
-	BotToken    string
-	BotUsername string
-	// TelegramAPIURL is the Bot API server, e.g. a self-hosted one; empty means api.telegram.org.
-	TelegramAPIURL string
-	CreatorID      int64
-
-	// FirebaseCredentials is a service-account key as JSON, already decoded from base64 if needed.
-	// Empty means Application Default Credentials (e.g. GOOGLE_APPLICATION_CREDENTIALS).
+	Port                string
+	PublicURL           string
+	BotToken            string
+	BotUsername         string
+	TelegramAPIURL      string
+	CreatorID           int64
 	FirebaseCredentials []byte
 	FirebaseProjectID   string
 	FirebaseDatabaseID  string
-
-	InitDataMaxAge time.Duration
+	InitDataMaxAge      time.Duration
 }
 
 // FromEnv reads the configuration from the environment via getenv (os.Getenv in production).

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/olgmaks/secretsantabot/internal/model"
-	"github.com/olgmaks/secretsantabot/internal/santa"
+	"github.com/olgmaks/secretsantabot/internal/models"
+	"github.com/olgmaks/secretsantabot/internal/services"
 	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
 
@@ -255,10 +255,10 @@ func TestConcurrentJoinsThroughTheApp(t *testing.T) {
 }
 
 // failingStore fails reading users and panics on everything else (its embedded Store is nil).
-type failingStore struct{ santa.Store }
+type failingStore struct{ services.Repository }
 
-func (failingStore) User(context.Context, int64) (model.SecretSantaUser, error) {
-	return model.SecretSantaUser{}, errors.New("database <down>")
+func (failingStore) User(context.Context, int64) (models.SecretSantaUser, error) {
+	return models.SecretSantaUser{}, errors.New("database <down>")
 }
 
 func TestErrors(t *testing.T) {

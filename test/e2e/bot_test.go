@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/olgmaks/secretsantabot/internal/telegram"
+	"github.com/olgmaks/secretsantabot/internal/services"
 )
 
 func TestWebhook(t *testing.T) {
 	h := start(t)
-	secret := telegram.WebhookSecret(token)
+	secret := services.WebhookSecret(token)
 	startCmd := update(maria, "private", "/start")
 	equal(t, h.webhook("", startCmd), http.StatusForbidden, "no secret")
 	equal(t, h.webhook("wrong", startCmd), http.StatusForbidden, "wrong secret")
@@ -83,7 +83,7 @@ func TestWebhookModeSetup(t *testing.T) {
 		t.Fatalf("setWebhook calls: %d", len(hook))
 	}
 	equal(t, hook[0].Get("url"), "https://santa.test/telegram/webhook", "webhook url")
-	equal(t, hook[0].Get("secret_token"), telegram.WebhookSecret(token), "webhook secret")
+	equal(t, hook[0].Get("secret_token"), services.WebhookSecret(token), "webhook secret")
 	equal(t, hook[0].Get("allowed_updates"), `["message"]`, "allowed updates")
 	equal(t, h.tg.Calls("setChatMenuButton")[0].Get("menu_button"),
 		`{"type":"web_app","text":"🎅 Відкрити","web_app":{"url":"https://santa.test/app"}}`, "menu button")

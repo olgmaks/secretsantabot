@@ -8,21 +8,21 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/olgmaks/secretsantabot/internal/model"
-	"github.com/olgmaks/secretsantabot/internal/santa"
+	"github.com/olgmaks/secretsantabot/internal/models"
+	"github.com/olgmaks/secretsantabot/internal/services"
 )
 
-// TestStore checks that a store implementation behaves as santa.Store requires.
-// newStore must return an empty store.
-func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
+// TestRepository checks that a Repository implementation behaves as services.Repository requires.
+// newRepo must return an empty repository.
+func TestRepository(t *testing.T, newStore func(t *testing.T) services.Repository) {
 	ctx := context.Background()
 
 	t.Run("users", func(t *testing.T) {
 		s := newStore(t)
-		if _, err := s.User(ctx, 1); !errors.Is(err, model.ErrNotFound) {
+		if _, err := s.User(ctx, 1); !errors.Is(err, models.ErrNotFound) {
 			t.Fatalf("unknown user: %v, want ErrNotFound", err)
 		}
-		u := model.SecretSantaUser{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}
+		u := models.SecretSantaUser{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}
 		if err := s.SaveUser(ctx, u); err != nil {
 			t.Fatal(err)
 		}
@@ -37,23 +37,23 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 
 	t.Run("events", func(t *testing.T) {
 		s := newStore(t)
-		if _, err := s.Event(ctx, "missing"); !errors.Is(err, model.ErrNotFound) {
+		if _, err := s.Event(ctx, "missing"); !errors.Is(err, models.ErrNotFound) {
 			t.Fatalf("unknown event: %v, want ErrNotFound", err)
 		}
-		admin := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
-		e := model.SecretSantaEvent{
+		admin := models.SecretSantaUser{ID: 1, FirstName: "Олена"}
+		e := models.SecretSantaEvent{
 			ID:             "Code000001",
 			Title:          "Офіс 🎄",
 			Admin:          admin,
-			Participants:   []model.SecretSantaUser{admin},
+			Participants:   []models.SecretSantaUser{admin},
 			ParticipantIDs: []int64{1},
-			Status:         model.StatusOpen,
+			Status:         models.StatusOpen,
 			CreatedAt:      1765800000000,
 		}
 		if err := s.CreateEvent(ctx, e); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.CreateEvent(ctx, e); !errors.Is(err, model.ErrAlreadyExists) {
+		if err := s.CreateEvent(ctx, e); !errors.Is(err, models.ErrAlreadyExists) {
 			t.Errorf("duplicate id: %v, want ErrAlreadyExists", err)
 		}
 		got, err := s.Event(ctx, e.ID)
@@ -63,8 +63,8 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			t.Errorf("Event = %+v, %v; want %+v", got, err, e)
 		}
 
-		err = s.UpdateEvent(ctx, e.ID, func(e *model.SecretSantaEvent) (bool, error) {
-			e.Status = model.StatusClosed
+		err = s.UpdateEvent(ctx, e.ID, func(e *models.SecretSantaEvent) (bool, error) {
+			e.Status = models.StatusClosed
 			e.Assignments = map[string]int64{"1": 1}
 			return true, nil
 		})
@@ -75,12 +75,12 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			t.Errorf("update not written: %+v", got)
 		}
 
-		skip := func(e *model.SecretSantaEvent) (bool, error) { e.Title = "skipped"; return false, nil }
+		skip := func(e *models.SecretSantaEvent) (bool, error) { e.Title = "skipped"; return false, nil }
 		if err := s.UpdateEvent(ctx, e.ID, skip); err != nil {
 			t.Errorf("skipped update: %v", err)
 		}
 		boom := errors.New("boom")
-		fail := func(e *model.SecretSantaEvent) (bool, error) { e.Title = "failed"; return true, boom }
+		fail := func(e *models.SecretSantaEvent) (bool, error) { e.Title = "failed"; return true, boom }
 		if err := s.UpdateEvent(ctx, e.ID, fail); !errors.Is(err, boom) {
 			t.Errorf("failed update: %v, want %v", err, boom)
 		}
@@ -89,8 +89,8 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 		}
 
 		called := false
-		missing := func(*model.SecretSantaEvent) (bool, error) { called = true; return true, nil }
-		if err := s.UpdateEvent(ctx, "missing", missing); !errors.Is(err, model.ErrNotFound) || called {
+		missing := func(*models.SecretSantaEvent) (bool, error) { called = true; return true, nil }
+		if err := s.UpdateEvent(ctx, "missing", missing); !errors.Is(err, models.ErrNotFound) || called {
 			t.Errorf("update missing: %v, called=%v", err, called)
 		}
 	})
@@ -102,11 +102,11 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			if i%2 == 0 {
 				ids = append(ids, 8)
 			}
-			e := model.SecretSantaEvent{
+			e := models.SecretSantaEvent{
 				ID:             fmt.Sprintf("Event%05d", i),
 				Title:          fmt.Sprint(i),
 				ParticipantIDs: ids,
-				Status:         model.StatusOpen,
+				Status:         models.StatusOpen,
 				CreatedAt:      int64(1000 + i),
 			}
 			if err := s.CreateEvent(ctx, e); err != nil {
@@ -130,7 +130,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 
 	t.Run("concurrent updates are not lost", func(t *testing.T) {
 		s := newStore(t)
-		busy := model.SecretSantaEvent{ID: "Busy000001", Status: model.StatusOpen}
+		busy := models.SecretSantaEvent{ID: "Busy000001", Status: models.StatusOpen}
 		if err := s.CreateEvent(ctx, busy); err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 		var wg sync.WaitGroup
 		for i := range writers {
 			wg.Go(func() {
-				err := s.UpdateEvent(ctx, "Busy000001", func(e *model.SecretSantaEvent) (bool, error) {
+				err := s.UpdateEvent(ctx, "Busy000001", func(e *models.SecretSantaEvent) (bool, error) {
 					e.ParticipantIDs = append(e.ParticipantIDs, int64(i))
 					return true, nil
 				})
@@ -154,7 +154,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 	})
 }
 
-func titlesOf(events []model.SecretSantaEvent) []string {
+func titlesOf(events []models.SecretSantaEvent) []string {
 	titles := make([]string, len(events))
 	for i, e := range events {
 		titles[i] = e.Title

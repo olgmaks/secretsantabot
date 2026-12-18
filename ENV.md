@@ -33,31 +33,36 @@ A single static Go binary (`cmd/secretsantabot`) with the templates and assets e
 - Only one instance can receive updates per bot token. Use a **separate test bot** for local development,
   otherwise running locally removes production's webhook.
 
-Layout:
+Layout (MVC):
 
 ```
-cmd/secretsantabot/        main: configuration, Firestore, HTTP server, graceful shutdown
+cmd/secretsantabot/          main: configuration, Firestore, HTTP server, graceful shutdown
 internal/
-  app/                     wires everything together (used by main and the end-to-end tests)
-  config/                  environment variables
-  model/                   users, events, results, errors; Firestore field names (same as the Java version)
-  santa/                   the rules: create, join, draw (AssignPairs), title validation, invite codes
-  store/                   Firestore storage (transactions for joins and draws)
-  telegram/                chat texts, links, chat log, update handler, bot profile and webhook setup
-  web/                     Mini App screens, templates and assets (embedded), initData auth, webhook
-test/                      all tests (`go test ./...`), each folder testing one package through its exported API
-  config/                  environment variables
-  e2e/                     the whole bot driven over HTTP against the fake Bot API
-  integration/             Firestore store against a real database (build tag `integration`)
-  santa/                   the rules and the service, on the in-memory store
-  storetest/               test helper: in-memory store + contract test every store must pass
-  telegram/                chat texts and links
-  telegramtest/            test helper: fake Bot API server and signed Mini App initData
-  web/                     Mini App login (initData) check
+  app/                       wires services, controllers and views together
+  config/                    environment variables
+  models/                    SecretSantaEvent, SecretSantaUser, results, errors (Firestore field names
+                             are the same as the Java version)
+  services/
+    firestore_service.go     FirestoreService: persists users and events (implements Repository)
+    secret_santa_service.go  SecretSantaService: create, join, draw; secret_santa_rules.go has the rules
+    telegram_service.go      TelegramService: sends messages, sets up the bot and webhook, polls
+    text_message_service.go  TextMessageService: chat messages and display names
+    link_service.go          LinkService: invite, app and share links
+    notification_service.go  NotificationService: tells users in chat what happened in the Mini App
+  controllers/
+    mini_app_controller.go   the Mini App screens
+    bot_controller.go        chat messages (/start, invitations, groups)
+    webhook_controller.go    Telegram's webhook
+    auth.go                  Mini App login (initData) check
+    router.go                URLs → controllers
+  views/                     templates/, static/ (embedded), page models, rendering
+test/                        all tests (`go test ./...`), through each package's exported API
+  config/  controllers/  services/
+  e2e/                       the whole bot driven over HTTP against a fake Telegram Bot API
+  integration/               FirestoreService against a real database (build tag `integration`)
+  storetest/                 helper: in-memory Repository + contract test every Repository must pass
+  telegramtest/              helper: fake Bot API server and signed Mini App initData
 ```
-
-Production code lives in `internal/`; tests and test helpers live in `test/`. The tests use only what each
-package exports, so they check behaviour rather than internals.
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 
