@@ -1,10 +1,10 @@
-package store_test
+package storetest_test
 
 import (
 	"testing"
 
 	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/store/storetest"
+	"github.com/olgmaks/secretsantabot/test/storetest"
 )
 
 func TestMemory(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/olgmaks/secretsantabot/internal/telegram/telegramtest"
 	"github.com/olgmaks/secretsantabot/internal/web"
+	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
 
 const (

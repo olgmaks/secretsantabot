@@ -43,23 +43,21 @@ internal/
   model/                   users, events, results, errors; Firestore field names (same as the Java version)
   santa/                   the rules: create, join, draw (AssignPairs), title validation, invite codes
   store/                   Firestore storage (transactions for joins and draws)
-    storetest/             in-memory store + contract test every store must pass
   telegram/                chat texts, links, chat log, update handler, bot profile and webhook setup
-    telegramtest/          fake Bot API server and signed Mini App initData for tests
   web/                     Mini App screens, templates and assets (embedded), initData auth, webhook
 test/                      all tests (`go test ./...`), each folder testing one package through its exported API
   config/                  environment variables
   e2e/                     the whole bot driven over HTTP against the fake Bot API
   integration/             Firestore store against a real database (build tag `integration`)
   santa/                   the rules and the service, on the in-memory store
-  store/                   the store contract, on the in-memory store
+  storetest/               test helper: in-memory store + contract test every store must pass
   telegram/                chat texts and links
+  telegramtest/            test helper: fake Bot API server and signed Mini App initData
   web/                     Mini App login (initData) check
 ```
 
-Production code lives in `internal/`, tests in `test/`. The tests use only what each package exports, so they
-check behaviour rather than internals. Test helpers that tests share are in `internal/store/storetest` and
-`internal/telegram/telegramtest`.
+Production code lives in `internal/`; tests and test helpers live in `test/`. The tests use only what each
+package exports, so they check behaviour rather than internals.
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 

@@ -13,7 +13,7 @@ import (
 
 	"github.com/olgmaks/secretsantabot/internal/model"
 	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/telegram/telegramtest"
+	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
 
 func TestShellAndAuth(t *testing.T) {

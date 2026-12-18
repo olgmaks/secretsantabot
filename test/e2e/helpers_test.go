@@ -17,10 +17,10 @@ import (
 	"github.com/olgmaks/secretsantabot/internal/app"
 	"github.com/olgmaks/secretsantabot/internal/config"
 	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/store/storetest"
 	"github.com/olgmaks/secretsantabot/internal/telegram"
-	"github.com/olgmaks/secretsantabot/internal/telegram/telegramtest"
 	"github.com/olgmaks/secretsantabot/internal/web"
+	"github.com/olgmaks/secretsantabot/test/storetest"
+	"github.com/olgmaks/secretsantabot/test/telegramtest"
 )
 
 const token = "123456:TEST-token_for-e2e"

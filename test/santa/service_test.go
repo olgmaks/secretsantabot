@@ -11,7 +11,7 @@ import (
 
 	"github.com/olgmaks/secretsantabot/internal/model"
 	"github.com/olgmaks/secretsantabot/internal/santa"
-	"github.com/olgmaks/secretsantabot/internal/store/storetest"
+	"github.com/olgmaks/secretsantabot/test/storetest"
 )
 
 func newService() *santa.Service { return santa.NewService(storetest.NewMemory()) }

@@ -73,7 +73,11 @@ func (m *Memory) CreateEvent(_ context.Context, e model.Event) error {
 	return nil
 }
 
-func (m *Memory) UpdateEvent(_ context.Context, id string, update func(e *model.Event) (bool, error)) error {
+func (m *Memory) UpdateEvent(
+	_ context.Context,
+	id string,
+	update func(e *model.Event) (bool, error),
+) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	stored, ok := m.events[id]
