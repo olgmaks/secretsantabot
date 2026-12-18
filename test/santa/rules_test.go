@@ -1,4 +1,4 @@
-package santa
+package santa_test
 
 import (
 	"fmt"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/olgmaks/secretsantabot/internal/model"
+	"github.com/olgmaks/secretsantabot/internal/santa"
 )
 
 func users(n int) []model.User {
@@ -20,11 +21,11 @@ func users(n int) []model.User {
 
 func TestAssignPairsNeedsTwoParticipants(t *testing.T) {
 	for _, n := range []int{0, 1} {
-		if pairs := AssignPairs(users(n)); pairs != nil {
+		if pairs := santa.AssignPairs(users(n)); pairs != nil {
 			t.Errorf("%d participants: got %v, want no pairs", n, pairs)
 		}
 	}
-	if AssignPairs(nil) != nil {
+	if santa.AssignPairs(nil) != nil {
 		t.Error("nil participants should give no pairs")
 	}
 }
@@ -33,7 +34,7 @@ func TestAssignPairsIsASingleGiftChain(t *testing.T) {
 	for _, n := range []int{2, 3, 4, 5, 10, 50} {
 		participants := users(n)
 		for range 2000 {
-			pairs := AssignPairs(participants)
+			pairs := santa.AssignPairs(participants)
 			if len(pairs) != n {
 				t.Fatalf("n=%d: %d pairs", n, len(pairs))
 			}
@@ -74,7 +75,7 @@ func TestAssignPairsIsASingleGiftChain(t *testing.T) {
 func TestAssignPairsDoesNotModifyInput(t *testing.T) {
 	participants := users(5)
 	before := slices.Clone(participants)
-	AssignPairs(participants)
+	santa.AssignPairs(participants)
 	if !slices.Equal(before, participants) {
 		t.Errorf("input changed: %v", participants)
 	}
@@ -83,7 +84,7 @@ func TestAssignPairsDoesNotModifyInput(t *testing.T) {
 func TestDrawsAreRandom(t *testing.T) {
 	distinct := map[string]bool{}
 	for range 200 {
-		pairs := AssignPairs(users(5))
+		pairs := santa.AssignPairs(users(5))
 		next := map[int64]int64{}
 		for _, p := range pairs {
 			next[p.Giver.ID] = p.Receiver.ID
@@ -106,27 +107,26 @@ func TestNormalizeTitle(t *testing.T) {
 		"  " + strings.Repeat("x", 60): strings.Repeat("x", 60),
 	}
 	for in, want := range ok {
-		if got, valid := NormalizeTitle(in); !valid || got != want {
+		if got, valid := santa.NormalizeTitle(in); !valid || got != want {
 			t.Errorf("NormalizeTitle(%q) = %q, %v; want %q", in, got, valid, want)
 		}
 	}
 	for _, in := range []string{"", "   ", "\n", "/start", " /draw now", strings.Repeat("я", 61), strings.Repeat("🎄", 31)} {
-		if got, valid := NormalizeTitle(in); valid {
+		if got, valid := santa.NormalizeTitle(in); valid {
 			t.Errorf("NormalizeTitle(%q) = %q, want rejected", in, got)
 		}
 	}
 }
 
-func TestNewCode(t *testing.T) {
+// Invite codes: 10 characters without look-alikes (0/O, 1/l/I), valid as event ids, unique.
+func TestInviteCodes(t *testing.T) {
+	svc := newService()
 	re := regexp.MustCompile(`^[A-HJ-NP-Za-km-z2-9]{10}$`)
 	seen := map[string]bool{}
 	for range 1000 {
-		c := newCode()
-		if !re.MatchString(c) || strings.ContainsAny(c, "0O1lI") {
+		c := create(t, svc, "Code", model.User{ID: 1}).ID
+		if !re.MatchString(c) || strings.ContainsAny(c, "0O1lI") || !model.ValidEventID(c) {
 			t.Fatalf("bad code %q", c)
-		}
-		if !model.ValidEventID(c) {
-			t.Fatalf("code %q is not a valid event id", c)
 		}
 		seen[c] = true
 	}

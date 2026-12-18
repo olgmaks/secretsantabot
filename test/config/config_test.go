@@ -1,15 +1,17 @@
-package config
+package config_test
 
 import (
 	"bytes"
 	"testing"
 	"time"
+
+	"github.com/olgmaks/secretsantabot/internal/config"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
 func TestDefaults(t *testing.T) {
-	c, err := FromEnv(env(map[string]string{"TELEGRAM_BOT_API_TOKEN": "123:abc"}))
+	c, err := config.FromEnv(env(map[string]string{"TELEGRAM_BOT_API_TOKEN": "123:abc"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +23,7 @@ func TestDefaults(t *testing.T) {
 }
 
 func TestDocumentedVariables(t *testing.T) {
-	c, err := FromEnv(env(map[string]string{
+	c, err := config.FromEnv(env(map[string]string{
 		"TELEGRAM_BOT_API_TOKEN":    "123:abc",
 		"PUBLIC_URL":                "https://santa.example.com",
 		"TELEGRAM_BOT_API_USERNAME": "OtherBot",
@@ -42,7 +44,7 @@ func TestDocumentedVariables(t *testing.T) {
 }
 
 func TestCredentialsAsRawJSON(t *testing.T) {
-	c, err := FromEnv(env(map[string]string{"TELEGRAM_BOT_API_TOKEN": "t", "FIREBASE_CREDENTIALS": ` {"type":"service_account"} `}))
+	c, err := config.FromEnv(env(map[string]string{"TELEGRAM_BOT_API_TOKEN": "t", "FIREBASE_CREDENTIALS": ` {"type":"service_account"} `}))
 	if err != nil || string(c.FirebaseCredentials) != `{"type":"service_account"}` {
 		t.Errorf("%q %v", c.FirebaseCredentials, err)
 	}
@@ -55,7 +57,7 @@ func TestErrors(t *testing.T) {
 		"bad creds":   {"TELEGRAM_BOT_API_TOKEN": "t", "FIREBASE_CREDENTIALS": "%%%"},
 		"bad max age": {"TELEGRAM_BOT_API_TOKEN": "t", "INIT_DATA_MAX_AGE": "1 day"},
 	} {
-		if _, err := FromEnv(env(vars)); err == nil {
+		if _, err := config.FromEnv(env(vars)); err == nil {
 			t.Errorf("%s: want error", name)
 		}
 	}

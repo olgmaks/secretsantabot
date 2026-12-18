@@ -47,15 +47,19 @@ internal/
   telegram/                chat texts, links, chat log, update handler, bot profile and webhook setup
     telegramtest/          fake Bot API server and signed Mini App initData for tests
   web/                     Mini App screens, templates and assets (embedded), initData auth, webhook
-test/
+test/                      all tests (`go test ./...`), each folder testing one package through its exported API
+  config/                  environment variables
   e2e/                     the whole bot driven over HTTP against the fake Bot API
-  telegram/                chat texts, tested through the exported API
-  web/                     Mini App login (initData) check, tested through the exported API
   integration/             Firestore store against a real database (build tag `integration`)
+  santa/                   the rules and the service, on the in-memory store
+  store/                   the store contract, on the in-memory store
+  telegram/                chat texts and links
+  web/                     Mini App login (initData) check
 ```
 
-Unit tests live next to the code they test (`*_test.go`), as Go tooling expects; tests that use only a
-package's exported API (`test/telegram`, `test/web`) or drive the whole app from the outside live in `test/`.
+Production code lives in `internal/`, tests in `test/`. The tests use only what each package exports, so they
+check behaviour rather than internals. Test helpers that tests share are in `internal/store/storetest` and
+`internal/telegram/telegramtest`.
 
 Telegram client: [go-telegram/bot](https://github.com/go-telegram/bot). Firestore: `cloud.google.com/go/firestore`.
 
