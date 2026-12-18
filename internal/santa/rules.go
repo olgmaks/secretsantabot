@@ -22,7 +22,7 @@ const (
 )
 
 // join adds u to e if they may join.
-func join(e *model.Event, u model.User) model.JoinResult {
+func join(e *model.SecretSantaEvent, u model.SecretSantaUser) model.JoinResult {
 	switch {
 	case e.HasParticipant(u.ID):
 		return model.AlreadyParticipant
@@ -35,7 +35,11 @@ func join(e *model.Event, u model.User) model.JoinResult {
 }
 
 // draw assigns pairs with assign and closes e, if adminID may draw it.
-func draw(e *model.Event, adminID int64, assign func([]model.User) []model.Pair) model.DrawResult {
+func draw(
+	e *model.SecretSantaEvent,
+	adminID int64,
+	assign func([]model.SecretSantaUser) []model.Pair,
+) model.DrawResult {
 	switch {
 	case !e.IsAdmin(adminID):
 		return model.DrawResult{Status: model.DrawNotAdmin, Event: *e}
@@ -76,11 +80,11 @@ func utf16Len(s string) int {
 // gives to the next one in the list and the last gives to the first. It always terminates,
 // nobody draws themselves, and everyone receives exactly one gift. It returns nil if there
 // are too few participants and never modifies its input.
-func AssignPairs(participants []model.User) []model.Pair {
+func AssignPairs(participants []model.SecretSantaUser) []model.Pair {
 	if len(participants) < MinParticipants {
 		return nil
 	}
-	shuffled := append([]model.User(nil), participants...)
+	shuffled := append([]model.SecretSantaUser(nil), participants...)
 	for i := len(shuffled) - 1; i > 0; i-- { // Fisher–Yates with a cryptographic source
 		j := randIntN(i + 1)
 		shuffled[i], shuffled[j] = shuffled[j], shuffled[i]

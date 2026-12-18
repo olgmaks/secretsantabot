@@ -71,38 +71,38 @@ func NewFirestore(client *firestore.Client, usersCollection, eventsCollection st
 // Close closes the client.
 func (f *Firestore) Close() error { return f.client.Close() }
 
-func (f *Firestore) User(ctx context.Context, id int64) (model.User, error) {
-	var u model.User
+func (f *Firestore) User(ctx context.Context, id int64) (model.SecretSantaUser, error) {
+	var u model.SecretSantaUser
 	if err := get(ctx, f.users.Doc(strconv.FormatInt(id, 10)), &u); err != nil {
-		return model.User{}, fmt.Errorf("get user %d: %w", id, err)
+		return model.SecretSantaUser{}, fmt.Errorf("get user %d: %w", id, err)
 	}
 	return u, nil
 }
 
-func (f *Firestore) SaveUser(ctx context.Context, u model.User) error {
+func (f *Firestore) SaveUser(ctx context.Context, u model.SecretSantaUser) error {
 	if _, err := f.users.Doc(strconv.FormatInt(u.ID, 10)).Set(ctx, u); err != nil {
 		return fmt.Errorf("save user %d: %w", u.ID, err)
 	}
 	return nil
 }
 
-func (f *Firestore) Event(ctx context.Context, id string) (model.Event, error) {
-	var e model.Event
+func (f *Firestore) Event(ctx context.Context, id string) (model.SecretSantaEvent, error) {
+	var e model.SecretSantaEvent
 	if err := get(ctx, f.events.Doc(id), &e); err != nil {
-		return model.Event{}, fmt.Errorf("get event %s: %w", id, err)
+		return model.SecretSantaEvent{}, fmt.Errorf("get event %s: %w", id, err)
 	}
 	e.ID = id
 	return e, nil
 }
 
-func (f *Firestore) EventsOf(ctx context.Context, userID int64, limit int) ([]model.Event, error) {
+func (f *Firestore) EventsOf(ctx context.Context, userID int64, limit int) ([]model.SecretSantaEvent, error) {
 	snaps, err := f.events.Where("participantIds", "array-contains", userID).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, fmt.Errorf("events of %d: %w", userID, err)
 	}
-	events := make([]model.Event, 0, len(snaps))
+	events := make([]model.SecretSantaEvent, 0, len(snaps))
 	for _, snap := range snaps {
-		var e model.Event
+		var e model.SecretSantaEvent
 		if err := snap.DataTo(&e); err != nil {
 			return nil, fmt.Errorf("decode event %s: %w", snap.Ref.ID, err)
 		}
@@ -110,11 +110,13 @@ func (f *Firestore) EventsOf(ctx context.Context, userID int64, limit int) ([]mo
 		events = append(events, e)
 	}
 	// Sorted here rather than in the query, which would need a composite index
-	slices.SortStableFunc(events, func(a, b model.Event) int { return cmp.Compare(b.CreatedAt, a.CreatedAt) })
+	slices.SortStableFunc(events, func(a, b model.SecretSantaEvent) int {
+		return cmp.Compare(b.CreatedAt, a.CreatedAt)
+	})
 	return events[:min(limit, len(events))], nil
 }
 
-func (f *Firestore) CreateEvent(ctx context.Context, e model.Event) error {
+func (f *Firestore) CreateEvent(ctx context.Context, e model.SecretSantaEvent) error {
 	_, err := f.events.Doc(e.ID).Create(ctx, e)
 	if status.Code(err) == codes.AlreadyExists {
 		return model.ErrAlreadyExists
@@ -126,7 +128,11 @@ func (f *Firestore) CreateEvent(ctx context.Context, e model.Event) error {
 }
 
 // UpdateEvent runs update in a transaction, which Firestore retries on contention.
-func (f *Firestore) UpdateEvent(ctx context.Context, id string, update func(e *model.Event) (bool, error)) error {
+func (f *Firestore) UpdateEvent(
+	ctx context.Context,
+	id string,
+	update func(e *model.SecretSantaEvent) (bool, error),
+) error {
 	ref := f.events.Doc(id)
 	err := f.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
@@ -136,7 +142,7 @@ func (f *Firestore) UpdateEvent(ctx context.Context, id string, update func(e *m
 		if err != nil {
 			return err
 		}
-		var e model.Event
+		var e model.SecretSantaEvent
 		if err := snap.DataTo(&e); err != nil {
 			return fmt.Errorf("decode event: %w", err)
 		}

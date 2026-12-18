@@ -257,8 +257,8 @@ func TestConcurrentJoinsThroughTheApp(t *testing.T) {
 // failingStore fails reading users and panics on everything else (its embedded Store is nil).
 type failingStore struct{ santa.Store }
 
-func (failingStore) User(context.Context, int64) (model.User, error) {
-	return model.User{}, errors.New("database <down>")
+func (failingStore) User(context.Context, int64) (model.SecretSantaUser, error) {
+	return model.SecretSantaUser{}, errors.New("database <down>")
 }
 
 func TestErrors(t *testing.T) {

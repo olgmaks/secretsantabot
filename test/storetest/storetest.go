@@ -22,7 +22,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 		if _, err := s.User(ctx, 1); !errors.Is(err, model.ErrNotFound) {
 			t.Fatalf("unknown user: %v, want ErrNotFound", err)
 		}
-		u := model.User{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}
+		u := model.SecretSantaUser{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}
 		if err := s.SaveUser(ctx, u); err != nil {
 			t.Fatal(err)
 		}
@@ -40,12 +40,12 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 		if _, err := s.Event(ctx, "missing"); !errors.Is(err, model.ErrNotFound) {
 			t.Fatalf("unknown event: %v, want ErrNotFound", err)
 		}
-		admin := model.User{ID: 1, FirstName: "Олена"}
-		e := model.Event{
+		admin := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
+		e := model.SecretSantaEvent{
 			ID:             "Code000001",
 			Title:          "Офіс 🎄",
 			Admin:          admin,
-			Participants:   []model.User{admin},
+			Participants:   []model.SecretSantaUser{admin},
 			ParticipantIDs: []int64{1},
 			Status:         model.StatusOpen,
 			CreatedAt:      1765800000000,
@@ -63,7 +63,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			t.Errorf("Event = %+v, %v; want %+v", got, err, e)
 		}
 
-		err = s.UpdateEvent(ctx, e.ID, func(e *model.Event) (bool, error) {
+		err = s.UpdateEvent(ctx, e.ID, func(e *model.SecretSantaEvent) (bool, error) {
 			e.Status = model.StatusClosed
 			e.Assignments = map[string]int64{"1": 1}
 			return true, nil
@@ -75,12 +75,12 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			t.Errorf("update not written: %+v", got)
 		}
 
-		skip := func(e *model.Event) (bool, error) { e.Title = "skipped"; return false, nil }
+		skip := func(e *model.SecretSantaEvent) (bool, error) { e.Title = "skipped"; return false, nil }
 		if err := s.UpdateEvent(ctx, e.ID, skip); err != nil {
 			t.Errorf("skipped update: %v", err)
 		}
 		boom := errors.New("boom")
-		fail := func(e *model.Event) (bool, error) { e.Title = "failed"; return true, boom }
+		fail := func(e *model.SecretSantaEvent) (bool, error) { e.Title = "failed"; return true, boom }
 		if err := s.UpdateEvent(ctx, e.ID, fail); !errors.Is(err, boom) {
 			t.Errorf("failed update: %v, want %v", err, boom)
 		}
@@ -89,7 +89,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 		}
 
 		called := false
-		missing := func(*model.Event) (bool, error) { called = true; return true, nil }
+		missing := func(*model.SecretSantaEvent) (bool, error) { called = true; return true, nil }
 		if err := s.UpdateEvent(ctx, "missing", missing); !errors.Is(err, model.ErrNotFound) || called {
 			t.Errorf("update missing: %v, called=%v", err, called)
 		}
@@ -102,7 +102,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 			if i%2 == 0 {
 				ids = append(ids, 8)
 			}
-			e := model.Event{
+			e := model.SecretSantaEvent{
 				ID:             fmt.Sprintf("Event%05d", i),
 				Title:          fmt.Sprint(i),
 				ParticipantIDs: ids,
@@ -130,14 +130,15 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 
 	t.Run("concurrent updates are not lost", func(t *testing.T) {
 		s := newStore(t)
-		if err := s.CreateEvent(ctx, model.Event{ID: "Busy000001", Status: model.StatusOpen}); err != nil {
+		busy := model.SecretSantaEvent{ID: "Busy000001", Status: model.StatusOpen}
+		if err := s.CreateEvent(ctx, busy); err != nil {
 			t.Fatal(err)
 		}
 		const writers = 10
 		var wg sync.WaitGroup
 		for i := range writers {
 			wg.Go(func() {
-				err := s.UpdateEvent(ctx, "Busy000001", func(e *model.Event) (bool, error) {
+				err := s.UpdateEvent(ctx, "Busy000001", func(e *model.SecretSantaEvent) (bool, error) {
 					e.ParticipantIDs = append(e.ParticipantIDs, int64(i))
 					return true, nil
 				})
@@ -153,7 +154,7 @@ func TestStore(t *testing.T, newStore func(t *testing.T) santa.Store) {
 	})
 }
 
-func titlesOf(events []model.Event) []string {
+func titlesOf(events []model.SecretSantaEvent) []string {
 	titles := make([]string, len(events))
 	for i, e := range events {
 		titles[i] = e.Title

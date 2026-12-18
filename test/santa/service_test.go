@@ -16,16 +16,24 @@ import (
 
 func newService() *santa.Service { return santa.NewService(storetest.NewMemory()) }
 
-func welcome(t *testing.T, svc *santa.Service, id int64) model.User {
+func welcome(t *testing.T, svc *santa.Service, id int64) model.SecretSantaUser {
 	t.Helper()
-	u, err := svc.WelcomeUser(context.Background(), model.User{ID: id, FirstName: fmt.Sprintf("User%d", id)})
+	u, err := svc.WelcomeUser(context.Background(), model.SecretSantaUser{
+		ID:        id,
+		FirstName: fmt.Sprintf("User%d", id),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return u
 }
 
-func create(t *testing.T, svc *santa.Service, title string, admin model.User) model.Event {
+func create(
+	t *testing.T,
+	svc *santa.Service,
+	title string,
+	admin model.SecretSantaUser,
+) model.SecretSantaEvent {
 	t.Helper()
 	e, err := svc.CreateEvent(context.Background(), title, admin)
 	if err != nil {
@@ -34,7 +42,13 @@ func create(t *testing.T, svc *santa.Service, title string, admin model.User) mo
 	return e
 }
 
-func join(t *testing.T, svc *santa.Service, id string, u model.User, want model.JoinResult) model.Event {
+func join(
+	t *testing.T,
+	svc *santa.Service,
+	id string,
+	u model.SecretSantaUser,
+	want model.JoinResult,
+) model.SecretSantaEvent {
 	t.Helper()
 	got, e, err := svc.Join(context.Background(), id, u)
 	if err != nil || got != want {
@@ -59,7 +73,7 @@ func TestWelcomeUser(t *testing.T) {
 	if again := welcome(t, svc, 1); again != first {
 		t.Errorf("returns the stored user: %+v", again)
 	}
-	renamed, err := svc.WelcomeUser(ctx, model.User{ID: 1, FirstName: "Renamed", Username: "r"})
+	renamed, err := svc.WelcomeUser(ctx, model.SecretSantaUser{ID: 1, FirstName: "Renamed", Username: "r"})
 	if err != nil || renamed.FirstName != "Renamed" {
 		t.Errorf("rename: %+v %v", renamed, err)
 	}

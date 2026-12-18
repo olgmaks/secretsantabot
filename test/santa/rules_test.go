@@ -11,10 +11,10 @@ import (
 	"github.com/olgmaks/secretsantabot/internal/santa"
 )
 
-func users(n int) []model.User {
-	us := make([]model.User, n)
+func users(n int) []model.SecretSantaUser {
+	us := make([]model.SecretSantaUser, n)
 	for i := range us {
-		us[i] = model.User{ID: int64(i + 1), FirstName: fmt.Sprintf("U%d", i+1)}
+		us[i] = model.SecretSantaUser{ID: int64(i + 1), FirstName: fmt.Sprintf("U%d", i+1)}
 	}
 	return us
 }
@@ -124,7 +124,7 @@ func TestInviteCodes(t *testing.T) {
 	re := regexp.MustCompile(`^[A-HJ-NP-Za-km-z2-9]{10}$`)
 	seen := map[string]bool{}
 	for range 1000 {
-		c := create(t, svc, "Code", model.User{ID: 1}).ID
+		c := create(t, svc, "Code", model.SecretSantaUser{ID: 1}).ID
 		if !re.MatchString(c) || strings.ContainsAny(c, "0O1lI") || !model.ValidEventID(c) {
 			t.Fatalf("bad code %q", c)
 		}

@@ -42,22 +42,22 @@ func failure(text string) *Banner {
 // Template data.
 type (
 	homePage struct {
-		Me     model.User
-		Events []model.Event
+		Me     model.SecretSantaUser
+		Events []model.SecretSantaEvent
 	}
 	newPage struct {
 		MaxLength    int
 		Title, Error string
 	}
 	eventOnly struct {
-		Event model.Event
+		Event model.SecretSantaEvent
 	}
 	receiverPage struct {
-		Event    model.Event
-		Receiver model.User
+		Event    model.SecretSantaEvent
+		Receiver model.SecretSantaUser
 	}
 	eventPage struct {
-		Event                             model.Event
+		Event                             model.SecretSantaEvent
 		IsAdmin, CanDraw                  bool
 		InviteLink, ShareURL              string
 		Banner                            *Banner
@@ -216,7 +216,13 @@ func (s *Server) receiver(w http.ResponseWriter, r *http.Request) {
 }
 
 // eventScreen shows an event to one of its participants.
-func (s *Server) eventScreen(w http.ResponseWriter, r *http.Request, e model.Event, viewerID int64, b *Banner) {
+func (s *Server) eventScreen(
+	w http.ResponseWriter,
+	r *http.Request,
+	e model.SecretSantaEvent,
+	viewerID int64,
+	b *Banner,
+) {
 	invite := s.links.Invite(e.ID)
 	isAdmin := e.IsAdmin(viewerID)
 	data := eventPage{

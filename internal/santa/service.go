@@ -21,15 +21,15 @@ const eventsLimit = 20
 // cannot overwrite each other. update may run more than once (transactions retry) and must not have
 // side effects beyond the event it is given.
 type Store interface {
-	User(ctx context.Context, id int64) (model.User, error)
-	SaveUser(ctx context.Context, u model.User) error
+	User(ctx context.Context, id int64) (model.SecretSantaUser, error)
+	SaveUser(ctx context.Context, u model.SecretSantaUser) error
 
-	Event(ctx context.Context, id string) (model.Event, error)
+	Event(ctx context.Context, id string) (model.SecretSantaEvent, error)
 	// EventsOf returns up to limit events userID takes part in, newest first.
-	EventsOf(ctx context.Context, userID int64, limit int) ([]model.Event, error)
+	EventsOf(ctx context.Context, userID int64, limit int) ([]model.SecretSantaEvent, error)
 	// CreateEvent stores e under e.ID and returns model.ErrAlreadyExists if that id is taken.
-	CreateEvent(ctx context.Context, e model.Event) error
-	UpdateEvent(ctx context.Context, id string, update func(e *model.Event) (bool, error)) error
+	CreateEvent(ctx context.Context, e model.SecretSantaEvent) error
+	UpdateEvent(ctx context.Context, id string, update func(e *model.SecretSantaEvent) (bool, error)) error
 }
 
 // Service is the application logic on top of a Store.
@@ -44,7 +44,10 @@ func NewService(store Store) *Service {
 
 // WelcomeUser returns the stored user, creating it on first contact and refreshing
 // the name if it changed in Telegram since.
-func (s *Service) WelcomeUser(ctx context.Context, current model.User) (model.User, error) {
+func (s *Service) WelcomeUser(
+	ctx context.Context,
+	current model.SecretSantaUser,
+) (model.SecretSantaUser, error) {
 	existing, err := s.store.User(ctx, current.ID)
 	switch {
 	case err == nil && existing == current:
@@ -54,30 +57,34 @@ func (s *Service) WelcomeUser(ctx context.Context, current model.User) (model.Us
 	case errors.Is(err, model.ErrNotFound):
 		slog.Info("creating new user", "id", current.ID)
 	default:
-		return model.User{}, err
+		return model.SecretSantaUser{}, err
 	}
 	return current, s.store.SaveUser(ctx, current)
 }
 
 // Event returns model.ErrNotFound if there is no event with this id.
-func (s *Service) Event(ctx context.Context, id string) (model.Event, error) {
+func (s *Service) Event(ctx context.Context, id string) (model.SecretSantaEvent, error) {
 	if !model.ValidEventID(id) {
-		return model.Event{}, model.ErrNotFound
+		return model.SecretSantaEvent{}, model.ErrNotFound
 	}
 	return s.store.Event(ctx, id)
 }
 
 // EventsOf lists the events a user takes part in, newest first.
-func (s *Service) EventsOf(ctx context.Context, userID int64) ([]model.Event, error) {
+func (s *Service) EventsOf(ctx context.Context, userID int64) ([]model.SecretSantaEvent, error) {
 	return s.store.EventsOf(ctx, userID, eventsLimit)
 }
 
 // CreateEvent creates an open event with the admin as its first participant and a fresh invite code.
-func (s *Service) CreateEvent(ctx context.Context, title string, admin model.User) (model.Event, error) {
-	e := model.Event{
+func (s *Service) CreateEvent(
+	ctx context.Context,
+	title string,
+	admin model.SecretSantaUser,
+) (model.SecretSantaEvent, error) {
+	e := model.SecretSantaEvent{
 		Title:          title,
 		Admin:          admin,
-		Participants:   []model.User{admin},
+		Participants:   []model.SecretSantaUser{admin},
 		ParticipantIDs: []int64{admin.ID},
 		Status:         model.StatusOpen,
 		CreatedAt:      s.now().UnixMilli(),
@@ -89,32 +96,36 @@ func (s *Service) CreateEvent(ctx context.Context, title string, admin model.Use
 			return e, nil
 		}
 		if !errors.Is(err, model.ErrAlreadyExists) {
-			return model.Event{}, err
+			return model.SecretSantaEvent{}, err
 		}
 	}
-	return model.Event{}, errors.New("could not generate a unique event code")
+	return model.SecretSantaEvent{}, errors.New("could not generate a unique event code")
 }
 
 // Join adds u to the event. It returns the event as it is after the attempt
 // (unset when the result is model.JoinNotFound).
-func (s *Service) Join(ctx context.Context, eventID string, u model.User) (model.JoinResult, model.Event, error) {
+func (s *Service) Join(
+	ctx context.Context,
+	eventID string,
+	u model.SecretSantaUser,
+) (model.JoinResult, model.SecretSantaEvent, error) {
 	if !model.ValidEventID(eventID) {
-		return model.JoinNotFound, model.Event{}, nil
+		return model.JoinNotFound, model.SecretSantaEvent{}, nil
 	}
 	var (
 		result model.JoinResult
-		event  model.Event
+		event  model.SecretSantaEvent
 	)
-	err := s.store.UpdateEvent(ctx, eventID, func(e *model.Event) (bool, error) {
+	err := s.store.UpdateEvent(ctx, eventID, func(e *model.SecretSantaEvent) (bool, error) {
 		result = join(e, u)
 		event = *e
 		return result == model.Joined, nil
 	})
 	if errors.Is(err, model.ErrNotFound) {
-		return model.JoinNotFound, model.Event{}, nil
+		return model.JoinNotFound, model.SecretSantaEvent{}, nil
 	}
 	if err != nil {
-		return 0, model.Event{}, fmt.Errorf("join event %s: %w", eventID, err)
+		return 0, model.SecretSantaEvent{}, fmt.Errorf("join event %s: %w", eventID, err)
 	}
 	return result, event, nil
 }
@@ -125,7 +136,7 @@ func (s *Service) Draw(ctx context.Context, eventID string, adminID int64) (mode
 		return model.DrawResult{Status: model.DrawNotFound}, nil
 	}
 	var result model.DrawResult
-	err := s.store.UpdateEvent(ctx, eventID, func(e *model.Event) (bool, error) {
+	err := s.store.UpdateEvent(ctx, eventID, func(e *model.SecretSantaEvent) (bool, error) {
 		result = draw(e, adminID, AssignPairs)
 		return result.Status == model.DrawDone, nil
 	})

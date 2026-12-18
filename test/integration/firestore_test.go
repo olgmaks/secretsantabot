@@ -45,7 +45,7 @@ func TestReadsDocumentsWrittenByJavaVersion(t *testing.T) {
 	})
 
 	st := store.NewFirestore(client, users, events)
-	if u, err := st.User(ctx, 7); err != nil || u != (model.User{ID: 7, FirstName: "Олена"}) {
+	if u, err := st.User(ctx, 7); err != nil || u != (model.SecretSantaUser{ID: 7, FirstName: "Олена"}) {
 		t.Errorf("user %+v %v", u, err)
 	}
 	svc := santa.NewService(st)
@@ -56,7 +56,8 @@ func TestReadsDocumentsWrittenByJavaVersion(t *testing.T) {
 	if list, err := svc.EventsOf(ctx, 7); err != nil || len(list) != 2 || list[0].ID != "JavaEvent2" {
 		t.Errorf("events of 7: %+v %v", list, err)
 	}
-	if r, _, err := svc.Join(ctx, "JavaEvent2", model.User{ID: 9, FirstName: "Go"}); err != nil || r != model.Joined {
+	newcomer := model.SecretSantaUser{ID: 9, FirstName: "Go"}
+	if r, _, err := svc.Join(ctx, "JavaEvent2", newcomer); err != nil || r != model.Joined {
 		t.Errorf("join a Java event: %v %v", r, err)
 	}
 	if r, err := svc.Draw(ctx, "JavaEvent2", 7); err != nil || r.Status != model.DrawDone {

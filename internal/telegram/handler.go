@@ -99,6 +99,6 @@ func (h *Handler) welcome(ctx context.Context, eventID string) (string, *models.
 }
 
 // UserOf converts a Telegram user.
-func UserOf(u *models.User) model.User {
-	return model.User{ID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Username: u.Username}
+func UserOf(u *models.User) model.SecretSantaUser {
+	return model.SecretSantaUser{ID: u.ID, FirstName: u.FirstName, LastName: u.LastName, Username: u.Username}
 }

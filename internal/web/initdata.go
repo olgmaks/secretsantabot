@@ -15,7 +15,7 @@ const InitDataHeader = "X-Telegram-Init-Data"
 
 // InitData is the verified identity of a Mini App user.
 type InitData struct {
-	User model.User
+	User model.SecretSantaUser
 	// CanWriteToPM tells whether the bot may send this user private messages.
 	CanWriteToPM bool
 	// StartParam is the "startapp" parameter of the link that opened the app (an event code), may be empty.
@@ -58,7 +58,7 @@ func (v *InitDataValidator) ValidateAt(
 	}
 	u := data.User
 	return InitData{
-		User: model.User{
+		User: model.SecretSantaUser{
 			ID:        u.ID,
 			FirstName: u.FirstName,
 			LastName:  u.LastName,

@@ -32,27 +32,30 @@ func TestEsc(t *testing.T) {
 
 func TestDisplayNames(t *testing.T) {
 	cases := []struct {
-		u    model.User
+		u    model.SecretSantaUser
 		want string
 	}{
-		{model.User{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"}, "Марія Петренко (@maria)"},
-		{model.User{ID: 2, FirstName: "Іван"}, "Іван"},
-		{model.User{ID: 3, Username: "ghost"}, "@ghost"},
-		{model.User{ID: 4}, "Учасник 4"},
-		{model.User{ID: 5, FirstName: "  ", LastName: "Коваль"}, "Коваль"},
+		{
+			model.SecretSantaUser{ID: 1, FirstName: "Марія", LastName: "Петренко", Username: "maria"},
+			"Марія Петренко (@maria)",
+		},
+		{model.SecretSantaUser{ID: 2, FirstName: "Іван"}, "Іван"},
+		{model.SecretSantaUser{ID: 3, Username: "ghost"}, "@ghost"},
+		{model.SecretSantaUser{ID: 4}, "Учасник 4"},
+		{model.SecretSantaUser{ID: 5, FirstName: "  ", LastName: "Коваль"}, "Коваль"},
 	}
 	for _, c := range cases {
 		if got := telegram.PlainName(c.u); got != c.want {
 			t.Errorf("telegram.PlainName(%+v) = %q, want %q", c.u, got, c.want)
 		}
 	}
-	if got := telegram.Name(model.User{ID: 5, FirstName: "<script>"}); got != "&lt;script&gt;" {
+	if got := telegram.Name(model.SecretSantaUser{ID: 5, FirstName: "<script>"}); got != "&lt;script&gt;" {
 		t.Errorf("Name = %q", got)
 	}
 }
 
 func TestInitials(t *testing.T) {
-	cases := map[string]model.User{
+	cases := map[string]model.SecretSantaUser{
 		"М": {ID: 1, FirstName: "марія"},
 		"G": {ID: 2, Username: "ghost"},
 		"🎅": {ID: 3, FirstName: "🎅 Санта"},
@@ -65,18 +68,22 @@ func TestInitials(t *testing.T) {
 	}
 }
 
-func event(title string, admin model.User, participants ...model.User) model.Event {
+func event(
+	title string,
+	admin model.SecretSantaUser,
+	participants ...model.SecretSantaUser,
+) model.SecretSantaEvent {
 	ids := make([]int64, len(participants))
 	for i, p := range participants {
 		ids[i] = p.ID
 	}
-	return model.Event{ID: "CODE123456", Title: title, Admin: admin, Participants: participants,
+	return model.SecretSantaEvent{ID: "CODE123456", Title: title, Admin: admin, Participants: participants,
 		ParticipantIDs: ids, Status: model.StatusOpen}
 }
 
 func TestChatLogEscapesUserInput(t *testing.T) {
-	admin := model.User{ID: 1, FirstName: "Олена"}
-	guest := model.User{ID: 2, FirstName: "<i>Hacker</i>"}
+	admin := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
+	guest := model.SecretSantaUser{ID: 2, FirstName: "<i>Hacker</i>"}
 	e := event("Офіс <2026>", admin, admin, guest)
 	if s := telegram.EventCreatedText(e, "", "https://t.me/bot?start=X"); !strings.Contains(s, "«Офіс &lt;2026&gt;»") {
 		t.Error(s)
@@ -88,7 +95,7 @@ func TestChatLogEscapesUserInput(t *testing.T) {
 }
 
 func TestEventNameLinksIntoTheAppWhenPossible(t *testing.T) {
-	admin := model.User{ID: 1, FirstName: "Олена"}
+	admin := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
 	e := event("Офіс <2026>", admin, admin)
 	link := `<a href="https://t.me/bot?startapp=X&amp;a=1">«Офіс &lt;2026&gt;»</a>`
 	if s := telegram.YouJoinedText(e, "https://t.me/bot?startapp=X&a=1"); !strings.Contains(s, "<b>"+link+"</b>") {
@@ -103,25 +110,29 @@ func TestEventNameLinksIntoTheAppWhenPossible(t *testing.T) {
 }
 
 func TestReceiverIsHiddenUnderSpoiler(t *testing.T) {
-	a := model.User{ID: 1, FirstName: "Олена"}
-	b := model.User{ID: 2, FirstName: "Марія"}
+	a := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
+	b := model.SecretSantaUser{ID: 2, FirstName: "Марія"}
 	s := telegram.YourReceiverText(event("Офіс", a, a, b), "", a, b)
 	if !strings.Contains(s, "<tg-spoiler>🎁 <b>Марія</b></tg-spoiler>") || !strings.HasPrefix(s, "🎅 <b>Олена,") {
 		t.Error(s)
 	}
-	if s := telegram.YourReceiverText(event("Офіс", a, a, b), "", model.User{ID: 3}, b); !strings.HasPrefix(s, "🎅 <b>Привіт,") {
+	nameless := model.SecretSantaUser{ID: 3}
+	s = telegram.YourReceiverText(event("Офіс", a, a, b), "", nameless, b)
+	if !strings.HasPrefix(s, "🎅 <b>Привіт,") {
 		t.Error(s)
 	}
 }
 
 func TestDrawSummaryListsUndelivered(t *testing.T) {
-	a := model.User{ID: 1, FirstName: "Олена"}
-	b := model.User{ID: 2, FirstName: "Іван", Username: "ivan"}
+	a := model.SecretSantaUser{ID: 1, FirstName: "Олена"}
+	b := model.SecretSantaUser{ID: 2, FirstName: "Іван", Username: "ivan"}
 	e := event("Офіс", a, a, b)
 	if s := telegram.DrawSummaryText(e, "", 2, nil); strings.Contains(s, "⚠️") || !strings.Contains(s, "Надіслано 2 з 2") {
 		t.Error(s)
 	}
-	if s := telegram.DrawSummaryText(e, "", 1, []model.User{b}); !strings.Contains(s, "Не вдалося написати: Іван (@ivan)") {
+	undelivered := []model.SecretSantaUser{b}
+	s := telegram.DrawSummaryText(e, "", 1, undelivered)
+	if !strings.Contains(s, "Не вдалося написати: Іван (@ivan)") {
 		t.Error(s)
 	}
 }

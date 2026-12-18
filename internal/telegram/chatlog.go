@@ -18,12 +18,12 @@ func NewChatLog(sender *Sender, links *Links) *ChatLog {
 	return &ChatLog{sender: sender, links: links}
 }
 
-func (c *ChatLog) EventCreated(ctx context.Context, e model.Event) {
+func (c *ChatLog) EventCreated(ctx context.Context, e model.SecretSantaEvent) {
 	text := EventCreatedText(e, c.links.EventLink(e.ID), c.links.Invite(e.ID))
 	c.sender.Send(ctx, e.Admin.ID, text, nil)
 }
 
-func (c *ChatLog) Joined(ctx context.Context, e model.Event, participant model.User) {
+func (c *ChatLog) Joined(ctx context.Context, e model.SecretSantaEvent, participant model.SecretSantaUser) {
 	link := c.links.EventLink(e.ID)
 	c.sender.Send(ctx, participant.ID, YouJoinedText(e, link), nil)
 	if !e.IsAdmin(participant.ID) {
@@ -33,10 +33,10 @@ func (c *ChatLog) Joined(ctx context.Context, e model.Event, participant model.U
 
 // Drawn sends everyone their receiver and the organiser a summary. It returns the participants
 // who could not be messaged (for example, they never allowed the bot to write).
-func (c *ChatLog) Drawn(ctx context.Context, r model.DrawResult) []model.User {
+func (c *ChatLog) Drawn(ctx context.Context, r model.DrawResult) []model.SecretSantaUser {
 	e := r.Event
 	link := c.links.EventLink(e.ID)
-	var notDelivered []model.User
+	var notDelivered []model.SecretSantaUser
 	for _, p := range r.Pairs {
 		if !c.sender.Send(ctx, p.Giver.ID, YourReceiverText(e, link, p.Giver, p.Receiver), nil) {
 			notDelivered = append(notDelivered, p.Giver)
